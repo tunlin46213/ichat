@@ -9,6 +9,7 @@ import { CallsProvider } from '@/calls/calls-provider';
 import { ConnectingScreen } from '@/components/connecting-screen';
 import { InAppBanner } from '@/components/in-app-banner';
 import { PromptHost } from '@/components/prompt';
+import { UpdateNotifier } from '@/components/update-sheet';
 import { WhatsNewHost } from '@/components/whats-new';
 import { ToastHost } from '@/components/toast';
 import { PhoneFrame } from '@/components/phone-frame';
@@ -157,6 +158,7 @@ function SignedInOverlays() {
     <>
       <InAppBanner />
       <WhatsNewHost />
+      <UpdateNotifier />
     </>
   );
 }

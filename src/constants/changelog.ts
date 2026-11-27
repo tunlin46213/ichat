@@ -1,46 +1,24 @@
-/**
- * "What's New" shown once after an update arrives (and any time from Settings → What's New).
- * Add a new entry at the TOP with every update that people would notice; `id` must be new.
- */
-export type ChangelogEntry = {
-  id: string;
-  date: string;
-  title: string;
-  items: { icon: string; text: string }[];
-};
+import type { IconName } from '@/components/icon';
 
-export const CHANGELOG: ChangelogEntry[] = [
-  {
-    id: '2026-11-28',
-    date: '28 Nov 2026',
-    title: 'Smoother posting & voice messages',
-    items: [
-      { icon: '🚀', text: 'Posting a moment closes right away — it finishes uploading in the background.' },
-      { icon: '📝', text: 'If a post fails, it is kept as a draft so nothing is lost.' },
-      { icon: '🎧', text: 'Voice messages play one after another, like a playlist.' },
-      { icon: '⏸️', text: 'Starting a voice message pauses the one that was playing.' },
-      { icon: '✨', text: 'This "What’s New" card after every update.' },
-    ],
-  },
-  {
-    id: '2026-11-27',
-    date: '27 Nov 2026',
-    title: 'Updates over the air',
-    items: [
-      { icon: '⬇️', text: 'iChat now updates itself when you open it — no reinstall needed.' },
-      { icon: '🔄', text: 'Settings → App → Check for Updates to get the newest version now.' },
-    ],
-  },
-  {
-    id: '2026-11-21',
-    date: '21 Nov 2026',
-    title: 'Moments & profiles',
-    items: [
-      { icon: '🖼️', text: 'New Moments design: photo layouts, double-tap to like, comments preview.' },
-      { icon: '✈️', text: 'Share a moment into a chat.' },
-      { icon: '💬', text: 'Reply to comments, like them, and @mention friends.' },
-      { icon: '👤', text: 'New profiles with Moments, Photos, Voice and a short bio.' },
-      { icon: '📌', text: 'Drafts, "On this day" memories and filters in Moments.' },
-    ],
-  },
-];
+import entries from './changelog.json';
+
+/**
+ * Release notes, newest first. Before publishing an update, add an entry at the TOP of
+ * changelog.json with the next build number. app.config.js copies the newest entries
+ * into the update itself, so phones can show them before downloading it.
+ */
+export type ChangelogItem = { icon: IconName; color: string; text: string };
+export type ChangelogEntry = { build: number; title: string; items: ChangelogItem[] };
+
+export const CHANGELOG = entries as ChangelogEntry[];
+
+/** This code's build number (the newest changelog entry). */
+export const CURRENT_BUILD = CHANGELOG[0]?.build ?? 0;
+
+/** Notes for builds newer than this one, from an update's app config (`extra.changelog`). */
+export function notesNewerThan(source: unknown, build = CURRENT_BUILD): ChangelogEntry[] {
+  if (!Array.isArray(source)) return [];
+  return (source as ChangelogEntry[])
+    .filter((e) => e && typeof e.build === 'number' && e.build > build && Array.isArray(e.items))
+    .sort((a, b) => b.build - a.build);
+}

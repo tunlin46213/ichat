@@ -15,8 +15,13 @@ function git(args) {
 // - with SIDELOAD=1 (the GitHub Actions .ipa build), removes the push-notification
 //   capability: a free Apple ID can't sign apps that use it. Everything else stays.
 module.exports = ({ config }) => {
+  // Release notes ride along in every update, so "Check for Updates" can show what's new
+  // before downloading (src/constants/changelog.json, newest first).
+  const changelog = require('./src/constants/changelog.json');
   const extra = {
     ...config.extra,
+    build: changelog[0]?.build ?? 0,
+    changelog: changelog.slice(0, 5),
     buildTime: Number(git('log -1 --format=%ct')) || null,
     buildSha: git('rev-parse --short HEAD') || null,
   };

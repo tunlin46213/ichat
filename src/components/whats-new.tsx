@@ -1,68 +1,106 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 
-import { CHANGELOG, type ChangelogEntry } from '@/constants/changelog';
+import { Icon } from '@/components/icon';
+import { CHANGELOG, CURRENT_BUILD, type ChangelogEntry } from '@/constants/changelog';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { haptics } from '@/lib/haptics';
 
-const SEEN_KEY = 'ichat.whatsNewSeen';
-/** At most this many releases at once (someone who skipped several updates). */
+const SEEN_KEY = 'ichat.whatsNewSeenBuild';
+/** At most this many builds at once (someone who skipped several updates). */
 const MAX_SHOWN = 3;
 
-/** The card itself: newest release first, with its list of changes. */
-export function WhatsNewSheet({ entries, onClose }: { entries: ChangelogEntry[]; onClose: () => void }) {
+export type SheetButton = { label: string; onPress: () => void; busy?: boolean };
+
+/**
+ * Release notes card: a header, the builds' changes with tinted icons, and one or two
+ * buttons ("Got it" after an update; "Install Update" / "Later" before one).
+ */
+export function ReleaseNotesSheet({ eyebrow, heading, entries, primary, secondary, onClose }: {
+  eyebrow?: string;
+  heading: string;
+  entries: ChangelogEntry[];
+  primary: SheetButton;
+  secondary?: SheetButton;
+  onClose: () => void;
+}) {
   const theme = useTheme();
+  const busy = !!primary.busy;
   return (
-    <Modal transparent visible animationType="none" onRequestClose={onClose} statusBarTranslucent>
+    <Modal transparent visible animationType="none" onRequestClose={busy ? undefined : onClose} statusBarTranslucent>
       <Animated.View entering={FadeIn.duration(180)} style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={busy ? undefined : onClose} accessibilityLabel="Close" />
         <Animated.View
           entering={ZoomIn.duration(220)}
           style={[styles.card, { backgroundColor: theme.background, borderColor: theme.separator }]}>
-          <Text style={styles.sparkle}>✨</Text>
-          <Text style={[styles.heading, { color: theme.text }]}>What’s New in iChat</Text>
+          <View style={[styles.badge, { backgroundColor: theme.accent, boxShadow: `0 8px 22px ${theme.accent}66` }]}>
+            <Icon name="sparkles" size={26} color="#fff" fallback="✦" />
+          </View>
+          {eyebrow ? <Text style={[styles.eyebrow, { color: theme.accent }]}>{eyebrow}</Text> : null}
+          <Text style={[styles.heading, { color: theme.text }]}>{heading}</Text>
+
           <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-            {entries.map((entry, i) => (
-              <View key={entry.id} style={[styles.entry, i > 0 && { borderTopColor: theme.separator, borderTopWidth: StyleSheet.hairlineWidth }]}>
-                <Text style={[styles.title, { color: theme.text }]}>{entry.title}</Text>
-                <Text style={[styles.date, { color: theme.textSecondary }]}>{entry.date}</Text>
-                {entry.items.map((item) => (
-                  <View key={item.text} style={styles.item}>
-                    <Text style={styles.icon}>{item.icon}</Text>
-                    <Text style={[styles.text, { color: theme.text }]}>{item.text}</Text>
+            {entries.length ? (
+              entries.map((entry, i) => (
+                <View
+                  key={entry.build}
+                  style={[styles.entry, i > 0 && { borderTopColor: theme.separator, borderTopWidth: StyleSheet.hairlineWidth }]}>
+                  <View style={styles.entryHead}>
+                    <Text style={[styles.title, { color: theme.text }]} numberOfLines={2}>
+                      {entry.title}
+                    </Text>
+                    <View style={[styles.buildPill, { backgroundColor: theme.backgroundElement }]}>
+                      <Text style={[styles.buildText, { color: theme.textSecondary }]}>Build {entry.build}</Text>
+                    </View>
                   </View>
-                ))}
-              </View>
-            ))}
+                  {entry.items.map((item) => (
+                    <View key={item.text} style={styles.item}>
+                      <View style={[styles.itemIcon, { backgroundColor: `${item.color}22` }]}>
+                        <Icon name={item.icon} size={15} color={item.color} fallback="•" />
+                      </View>
+                      <Text style={[styles.text, { color: theme.text }]}>{item.text}</Text>
+                    </View>
+                  ))}
+                </View>
+              ))
+            ) : (
+              <Text style={[styles.empty, { color: theme.textSecondary }]}>
+                Improvements and fixes to make iChat run better.
+              </Text>
+            )}
           </ScrollView>
+
           <Pressable
-            onPress={onClose}
+            onPress={primary.onPress}
+            disabled={busy}
             accessibilityRole="button"
             style={({ pressed }) => [styles.button, { backgroundColor: theme.accent, opacity: pressed ? 0.85 : 1 }]}>
-            <Text style={styles.buttonText}>Got it</Text>
+            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{primary.label}</Text>}
           </Pressable>
+          {secondary && !busy ? (
+            <Pressable onPress={secondary.onPress} accessibilityRole="button" hitSlop={8} style={styles.secondary}>
+              <Text style={[styles.secondaryText, { color: theme.textSecondary }]}>{secondary.label}</Text>
+            </Pressable>
+          ) : null}
         </Animated.View>
       </Animated.View>
     </Modal>
   );
 }
 
-/**
- * Shows the card once after an update brings new changelog entries (only those not seen
- * yet). Mounted for signed-in people only.
- */
+/** After an update is installed: shows the builds not seen yet, once. Signed-in only. */
 export function WhatsNewHost() {
   const [entries, setEntries] = useState<ChangelogEntry[] | null>(null);
   useEffect(() => {
     let active = true;
     AsyncStorage.getItem(SEEN_KEY)
-      .then((seen) => {
-        if (!active || seen === CHANGELOG[0]?.id) return;
-        const index = seen ? CHANGELOG.findIndex((e) => e.id === seen) : -1;
-        const fresh = (index === -1 ? CHANGELOG.slice(0, 1) : CHANGELOG.slice(0, index)).slice(0, MAX_SHOWN);
+      .then((raw) => {
+        const seen = Number(raw) || 0;
+        if (!active || seen >= CURRENT_BUILD) return;
+        const fresh = CHANGELOG.filter((e) => e.build > seen).slice(0, seen ? MAX_SHOWN : 1);
         if (fresh.length) setEntries(fresh);
       })
       .catch(() => {});
@@ -72,40 +110,51 @@ export function WhatsNewHost() {
   }, []);
 
   if (!entries) return null;
+  const close = () => {
+    haptics.light();
+    AsyncStorage.setItem(SEEN_KEY, String(CURRENT_BUILD)).catch(() => {});
+    setEntries(null);
+  };
   return (
-    <WhatsNewSheet
+    <ReleaseNotesSheet
+      eyebrow="UPDATED"
+      heading={`What’s New in Build ${CURRENT_BUILD}`}
       entries={entries}
-      onClose={() => {
-        haptics.light();
-        AsyncStorage.setItem(SEEN_KEY, CHANGELOG[0].id).catch(() => {});
-        setEntries(null);
-      }}
+      primary={{ label: 'Got it', onPress: close }}
+      onClose={close}
     />
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   card: {
     width: '100%',
     maxWidth: 380,
-    maxHeight: '80%',
+    maxHeight: '82%',
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.four,
+    paddingTop: Spacing.four + 4,
     alignItems: 'center',
     boxShadow: '0 20px 50px rgba(0,0,0,0.35)',
   },
-  sparkle: { fontSize: 38 },
-  heading: { fontSize: 22, fontWeight: '800', marginTop: 6, marginBottom: Spacing.two, textAlign: 'center' },
+  badge: { width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  eyebrow: { fontSize: 12, fontWeight: '800', letterSpacing: 1, marginTop: Spacing.three },
+  heading: { fontSize: 22, fontWeight: '800', marginTop: 4, marginBottom: Spacing.two, textAlign: 'center' },
   scroll: { alignSelf: 'stretch', flexGrow: 0 },
   scrollContent: { paddingBottom: Spacing.two },
-  entry: { paddingVertical: Spacing.two, gap: 8 },
-  title: { fontSize: 16, fontWeight: '700' },
-  date: { fontSize: 12, marginTop: -6 },
-  item: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  icon: { fontSize: 18, width: 26, textAlign: 'center' },
-  text: { flex: 1, fontSize: 15, lineHeight: 21 },
-  button: { alignSelf: 'stretch', height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginTop: Spacing.two },
+  entry: { paddingVertical: Spacing.three, gap: 12 },
+  entryHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { flex: 1, fontSize: 16, fontWeight: '700' },
+  buildPill: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+  buildText: { fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  item: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  itemIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  text: { flex: 1, fontSize: 15, lineHeight: 21, paddingTop: 4 },
+  empty: { fontSize: 15, textAlign: 'center', paddingVertical: Spacing.three },
+  button: { alignSelf: 'stretch', height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', marginTop: Spacing.two },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  secondary: { paddingTop: Spacing.three, paddingBottom: 2 },
+  secondaryText: { fontSize: 15, fontWeight: '600' },
 });

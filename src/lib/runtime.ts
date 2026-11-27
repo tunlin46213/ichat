@@ -1,5 +1,6 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Platform } from 'react-native';
+import { CURRENT_BUILD } from '@/constants/changelog';
 
 /** Running inside the Expo Go app (no custom native code: no calls, limited push). */
 export const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
@@ -37,9 +38,11 @@ export function callsUnavailableReason() {
 export const buildTime: number | null = Number(Constants.expoConfig?.extra?.buildTime) || null;
 export const buildSha: string | null = Constants.expoConfig?.extra?.buildSha || null;
 
-/** "build 20 Nov · 494e41e" for Settings. */
+/** Release build number (src/constants/changelog.json via app.config.js). */
+export const buildNumber: number | null = Number(Constants.expoConfig?.extra?.build) || CURRENT_BUILD || null;
+
+/** "Build 3 · 494e41e" for Settings. */
 export function buildLabel() {
-  if (!buildTime) return null;
-  const date = new Date(buildTime * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' });
-  return buildSha ? `build ${date} · ${buildSha}` : `build ${date}`;
+  if (!buildNumber && !buildSha) return null;
+  return [buildNumber ? `Build ${buildNumber}` : null, buildSha].filter(Boolean).join(' · ');
 }

@@ -33,9 +33,10 @@ import { haptics } from '@/lib/haptics';
 import { mediaErrorMessage, pickImage, updateAvatar } from '@/lib/media';
 import { enableWebPush, getWebPushState, type WebPushState } from '@/lib/push';
 import { buildLabel } from '@/lib/runtime';
-import { appUpdatesEnabled, downloadLatestUpdate, restartWithUpdate, updateLabel } from '@/lib/app-updates';
-import { WhatsNewSheet } from '@/components/whats-new';
-import { CHANGELOG } from '@/constants/changelog';
+import { appUpdatesEnabled, updatedLabel } from '@/lib/app-updates';
+import { useAppUpdate } from '@/components/update-sheet';
+import { ReleaseNotesSheet } from '@/components/whats-new';
+import { CHANGELOG, CURRENT_BUILD } from '@/constants/changelog';
 import { useIsAdmin } from '@/lib/admin';
 import { openBatterySettings } from '@/components/banners';
 
@@ -149,28 +150,7 @@ export default function SettingsScreen() {
   }
 
   const [whatsNew, setWhatsNew] = useState(false);
-  const [updateState, setUpdateState] = useState<'idle' | 'checking' | 'latest' | 'ready'>('idle');
-  function checkUpdates() {
-    if (updateState === 'checking') return;
-    if (updateState === 'ready') {
-      restartWithUpdate().catch(() => toast.error('Could not restart. Close iChat and open it again.'));
-      return;
-    }
-    setUpdateState('checking');
-    downloadLatestUpdate().then(
-      (result) => {
-        setUpdateState(result);
-        if (result === 'ready') {
-          haptics.success();
-          toast.success('Update downloaded. Tap Restart to use it.', 'arrow.down.circle.fill');
-        }
-      },
-      () => {
-        setUpdateState('idle');
-        toast.error('Could not check for updates. Check your connection.');
-      }
-    );
-  }
+  const update = useAppUpdate();
 
   function confirmLogout() {
     haptics.warning();
@@ -385,26 +365,27 @@ export default function SettingsScreen() {
       <Section
         title="APP"
         footer={appUpdatesEnabled ? 'Updates download by themselves when iChat opens and apply the next time it starts.' : undefined}>
-        <Row icon="sparkles" iconBg="#AF52DE" label="What’s New" value={CHANGELOG[0]?.date} onPress={() => setWhatsNew(true)} />
+        <Row icon="sparkles" iconBg="#AF52DE" label="What’s New" value={`Build ${CURRENT_BUILD}`} onPress={() => setWhatsNew(true)} />
         {appUpdatesEnabled ? (
           <Row
             icon="arrow.clockwise"
             iconBg="#34C759"
-            label={updateState === 'ready' ? 'Restart to Update' : 'Check for Updates'}
-            value={
-              updateState === 'checking'
-                ? 'Checking…'
-                : updateState === 'latest'
-                  ? 'Up to date'
-                  : updateState === 'ready'
-                    ? 'Ready'
-                    : undefined
-            }
-            onPress={checkUpdates}
+            label="Check for Updates"
+            value={update.state === 'checking' ? 'Checking…' : update.state === 'latest' ? 'Up to date' : undefined}
+            onPress={() => update.check()}
           />
         ) : null}
       </Section>
-      {whatsNew ? <WhatsNewSheet entries={CHANGELOG.slice(0, 3)} onClose={() => setWhatsNew(false)} /> : null}
+      {whatsNew ? (
+        <ReleaseNotesSheet
+          eyebrow={`YOU’RE ON BUILD ${CURRENT_BUILD}`}
+          heading="What’s New"
+          entries={CHANGELOG.slice(0, 3)}
+          primary={{ label: 'Done', onPress: () => setWhatsNew(false) }}
+          onClose={() => setWhatsNew(false)}
+        />
+      ) : null}
+      {update.sheet}
 
       <Section title="ACCOUNT">
         <Row
@@ -425,7 +406,7 @@ export default function SettingsScreen() {
       <Text style={[styles.footer, { color: theme.textSecondary }]}>
         iChat {Constants.expoConfig?.version ?? ''}
         {buildLabel() ? ` (${buildLabel()})` : ''}
-        {updateLabel() ? `\n${updateLabel()}` : ''}
+        {updatedLabel() ? ` · ${updatedLabel()}` : ''}
       </Text>
 
       <ActionSheet
