@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   collection,
   count,
@@ -16,6 +17,7 @@ import {
   type QueryDocumentSnapshot,
   type QuerySnapshot,
 } from 'firebase/firestore';
+import { useEffect, useState } from 'react';
 
 import type { Message } from '@/lib/chat';
 import { db } from '@/lib/firebase';
@@ -103,4 +105,39 @@ export async function clearOldMedia(
     last = snap.docs[snap.docs.length - 1];
   }
   return cleared;
+}
+
+// ── Total for the Settings tile ──
+
+const TOTAL_KEY = 'ichat.storageTotal';
+let sessionTotal: number | null = null;
+
+/**
+ * All my chats' storage, for the Settings tile: the last known figure straight away
+ * (saved on this phone), counted again once per app session (a few reads per chat).
+ */
+export function useStorageTotal(chatIds: string[]) {
+  const [total, setTotal] = useState<number | null>(sessionTotal);
+  const key = [...chatIds].sort().join(',');
+  useEffect(() => {
+    let active = true;
+    if (sessionTotal === null) {
+      AsyncStorage.getItem(TOTAL_KEY)
+        .then((saved) => active && sessionTotal === null && saved && setTotal(Number(saved) || null))
+        .catch(() => {});
+    }
+    if (!key || sessionTotal !== null) return;
+    Promise.all(key.split(',').map(chatUsage)).then(
+      (all) => {
+        sessionTotal = all.reduce((n, c) => n + c.bytes, 0);
+        AsyncStorage.setItem(TOTAL_KEY, String(sessionTotal)).catch(() => {});
+        if (active) setTotal(sessionTotal);
+      },
+      () => {}
+    );
+    return () => {
+      active = false;
+    };
+  }, [key]);
+  return total;
 }

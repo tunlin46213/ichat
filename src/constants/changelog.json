@@ -1,5 +1,36 @@
 [
   {
+    "build": 5,
+    "title": "A new Settings",
+    "items": [
+      {
+        "icon": "person.crop.circle",
+        "color": "#0A84FF",
+        "text": "Edit your photo, name and bio on one Edit Profile page."
+      },
+      {
+        "icon": "magnifyingglass",
+        "color": "#8E8E93",
+        "text": "Search settings to find anything quickly."
+      },
+      {
+        "icon": "paintbrush.fill",
+        "color": "#AF52DE",
+        "text": "Each row shows its current setting, like Dark · Blue."
+      },
+      {
+        "icon": "lock.fill",
+        "color": "#FF9F0A",
+        "text": "Account & Data: verify your email, change your password or delete your account."
+      },
+      {
+        "icon": "bell.badge.fill",
+        "color": "#FF3B30",
+        "text": "Get a notification when a new build is out, and choose whether to install it."
+      }
+    ]
+  },
+  {
     "build": 4,
     "title": "Reliability fixes",
     "items": [

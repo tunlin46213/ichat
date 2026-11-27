@@ -142,6 +142,8 @@ export type ChatNotificationData = {
   story?: string;
   /** Android moment like / comment alert: which moment to open */
   moment?: string;
+  /** "iChat Build N is available": show the update card */
+  update?: string;
 };
 
 export type WebPushState = 'unsupported' | 'needs-install' | 'off' | 'denied' | 'on';

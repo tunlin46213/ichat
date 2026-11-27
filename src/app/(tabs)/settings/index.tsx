@@ -1,94 +1,92 @@
 import Constants from 'expo-constants';
+import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
-import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { useEffect, useState } from 'react';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { showPrompt } from '@/components/prompt';
-import { toast } from '@/components/toast';
-import { ActionSheet } from '@/components/action-sheet';
-import { Avatar } from '@/components/avatar';
 import { AuroraBackground } from '@/components/aurora';
+import { Avatar } from '@/components/avatar';
+import { openBatterySettings } from '@/components/banners';
 import { Icon, type IconName } from '@/components/icon';
-import { LargeTitleHeader } from '@/components/web-header';
-import { Elevation, Radius, Spacing, Type } from '@/constants/theme';
-import { useAppearance } from '@/context/appearance';
-import { authErrorMessage, useAuth } from '@/context/auth';
-import { useBlocks } from '@/context/blocks';
-import { useTheme } from '@/hooks/use-theme';
-import { useUserProfile } from '@/hooks/use-user-profile';
-import { db } from '@/lib/firebase';
-import { deleteField, doc, updateDoc } from 'firebase/firestore';
-import { confirmDestructive } from '@/lib/confirm';
-import { haptics } from '@/lib/haptics';
-import { mediaErrorMessage, pickImage, updateAvatar } from '@/lib/media';
-import { enableWebPush, getWebPushState, type WebPushState } from '@/lib/push';
-import { buildLabel } from '@/lib/runtime';
-import { appUpdatesEnabled, updatedLabel } from '@/lib/app-updates';
+import { Row, Section, settingsStyles } from '@/components/settings/ui';
+import { toast } from '@/components/toast';
 import { useAppUpdate } from '@/components/update-sheet';
+import { LargeTitleHeader } from '@/components/web-header';
 import { ReleaseNotesSheet } from '@/components/whats-new';
 import { CHANGELOG, CURRENT_BUILD } from '@/constants/changelog';
+import { Spacing } from '@/constants/theme';
+import { BUBBLE_COLORS, useAppearance } from '@/context/appearance';
+import { useAuth } from '@/context/auth';
+import { useBlocks } from '@/context/blocks';
+import { useChats } from '@/context/chats';
+import { useTheme } from '@/hooks/use-theme';
+import { useUserProfile } from '@/hooks/use-user-profile';
 import { useIsAdmin } from '@/lib/admin';
-import { openBatterySettings } from '@/components/banners';
+import { appUpdatesEnabled, updatedLabel } from '@/lib/app-updates';
+import { confirmDestructive } from '@/lib/confirm';
+import { haptics } from '@/lib/haptics';
+import { getBarkStatus } from '@/lib/notify';
+import { enableWebPush, getWebPushState, type WebPushState } from '@/lib/push';
+import { formatHour, useQuietHours } from '@/lib/quiet-hours';
+import { buildLabel } from '@/lib/runtime';
+import { useStarred } from '@/lib/starred';
+import { formatBytes, FREE_STORAGE_BYTES, useStorageTotal } from '@/lib/storage-usage';
 
-/** Text prompt: native iOS alert with a field, or the browser prompt on web. */
-function promptText(opts: {
-  title: string;
-  message: string;
-  defaultValue?: string;
-  secure?: boolean;
-  confirmLabel: string;
-  onSubmit: (value: string) => void;
-}) {
-  if (Platform.OS === 'android') {
-    // No Alert.prompt on Android.
-    showPrompt(opts);
-    return;
-  }
-  if (Platform.OS === 'web') {
-    const value = window.prompt(`${opts.title}\n\n${opts.message}`, opts.defaultValue ?? '');
-    if (value != null) opts.onSubmit(value);
-    return;
-  }
-  Alert.prompt(
-    opts.title,
-    opts.message,
-    [
-      { text: 'Cancel', style: 'cancel' },
-      { text: opts.confirmLabel, onPress: (value?: string) => opts.onSubmit(value ?? '') },
-    ],
-    opts.secure ? 'secure-text' : 'plain-text',
-    opts.defaultValue
-  );
-}
+const appIcon = require('../../../../assets/images/icon.png');
 
-function showError(err: unknown) {
-  haptics.error();
-  const message = authErrorMessage(err);
-  if (Platform.OS === 'web') window.alert(message);
-  else Alert.alert('Something went wrong', message);
-}
+/** One settings row; `keywords` make it findable from the search field. */
+type Item = {
+  key: string;
+  section: string;
+  icon: IconName;
+  iconBg: string;
+  label: string;
+  value?: string;
+  subtitle?: string;
+  keywords?: string;
+  onPress?: () => void;
+};
+
+const MODE_LABEL = { system: 'Automatic', light: 'Light', dark: 'Dark' } as const;
 
 export default function SettingsScreen() {
-  const { user, displayName, logout, updateName, deleteAccount } = useAuth();
-  const isAdmin = useIsAdmin(user?.uid);
+  const theme = useTheme();
+  const { user, displayName, logout } = useAuth();
+  const uid = user?.uid;
+  const profile = useUserProfile(uid);
+  const isAdmin = useIsAdmin(uid);
   const { blocked } = useBlocks();
-  const myProfile = useUserProfile(user?.uid);
+  const { chats } = useChats();
+  const { bubble, colorMode } = useAppearance();
+  const starred = useStarred(uid);
+  const quiet = useQuietHours(uid);
+  const storage = useStorageTotal((chats ?? []).map((c) => c.id));
+  const update = useAppUpdate();
+  const [whatsNew, setWhatsNew] = useState(false);
+  const [search, setSearch] = useState('');
   const [pushState, setPushState] = useState<WebPushState>(() => getWebPushState());
+  const name = displayName ?? 'You';
+
+  // iPhone lock-screen alerts (Bark): connected or not, for the row and the tile.
+  const [bark, setBark] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    let active = true;
+    getBarkStatus().then(
+      (s) => active && setBark(s.enabled),
+      () => {}
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Must run from a tap: iOS only shows the permission prompt for a user gesture.
   async function turnOnPush() {
+    if (!uid) return;
     try {
-      const state = await enableWebPush(user!.uid);
+      const state = await enableWebPush(uid);
       setPushState(state);
       if (state === 'on') haptics.success();
     } catch {
@@ -96,61 +94,6 @@ export default function SettingsScreen() {
       setPushState(getWebPushState());
     }
   }
-  const [uploading, setUploading] = useState(false);
-
-  async function changePhoto(source: 'library' | 'camera') {
-    try {
-      // Small (256px) so it fits on the profile doc and loads instantly everywhere.
-      const image = await pickImage(source, 256);
-      if (!image) return;
-      setUploading(true);
-      await updateAvatar(user!.uid, image);
-      toast.success('Profile photo updated', 'person.crop.circle');
-    } catch (err) {
-      toast.error(mediaErrorMessage(err));
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  const [photoSheet, setPhotoSheet] = useState(false);
-  const { bubbleColor } = useAppearance();
-  const theme = useTheme();
-  const name = displayName ?? 'You';
-
-  const bio = myProfile?.bio ?? '';
-
-  function editBio() {
-    promptText({
-      title: 'Bio',
-      message: 'A short line about you, shown on your profile (100 characters).',
-      defaultValue: bio,
-      confirmLabel: 'Save',
-      onSubmit: (value) => {
-        const clean = value.trim().replace(/\s+/g, ' ').slice(0, 100);
-        if (clean === bio || !user) return;
-        updateDoc(doc(db, 'users', user.uid), { bio: clean || deleteField() }).then(() => haptics.success(), showError);
-      },
-    });
-  }
-
-  function editName() {
-    promptText({
-      title: 'Your Name',
-      message: 'This is the name your friends see.',
-      defaultValue: name,
-      confirmLabel: 'Save',
-      onSubmit: (value) => {
-        const clean = value.trim();
-        if (!clean || clean === name) return;
-        if (clean.length > 40) return showError({ code: 'name-too-long' });
-        updateName(clean).then(() => haptics.success(), showError);
-      },
-    });
-  }
-
-  const [whatsNew, setWhatsNew] = useState(false);
-  const update = useAppUpdate();
 
   function confirmLogout() {
     haptics.warning();
@@ -162,220 +105,187 @@ export default function SettingsScreen() {
     });
   }
 
-  function confirmDeleteAccount() {
-    haptics.warning();
-    confirmDestructive({
-      title: 'Delete account?',
-      message:
-        'Your profile will be permanently removed and you will be signed out. This cannot be undone.',
-      confirmLabel: 'Continue',
-      onConfirm: () =>
-        promptText({
-          title: 'Confirm with password',
-          message: 'Enter your password to permanently delete your account.',
-          secure: true,
-          confirmLabel: 'Delete',
-          onSubmit: (password) => {
-            if (!password) return;
-            deleteAccount(password).catch(showError);
-          },
-        }),
-    });
-  }
+  const go = (path: string) => () => router.push(path as Href);
+  const accentName = BUBBLE_COLORS.find((c) => c.id === bubble)?.name ?? 'Blue';
+  const quietValue = quiet ? (quiet.on ? `${formatHour(quiet.start)}–${formatHour(quiet.end)}` : 'Off') : undefined;
+  const updateValue =
+    update.state === 'checking' ? 'Checking…' : update.state === 'latest' ? 'Up to date' : undefined;
+
+  const items: Item[] = [
+    // Chats
+    { key: 'appearance', section: 'CHATS', icon: 'paintbrush.fill', iconBg: '#AF52DE', label: 'Appearance', value: `${MODE_LABEL[colorMode]} · ${accentName}`, keywords: 'theme dark light color accent wallpaper text size font', onPress: go('/settings/appearance') },
+    { key: 'starred', section: 'CHATS', icon: 'star.fill', iconBg: '#FFCC00', label: 'Starred Messages', value: starred?.length ? String(starred.length) : undefined, keywords: 'saved favourite favorite', onPress: go('/settings/starred') },
+    { key: 'archive', section: 'CHATS', icon: 'clock.arrow.circlepath', iconBg: '#FF9500', label: 'Story Archive', keywords: 'stories old', onPress: go('/settings/story-archive') },
+    { key: 'storage', section: 'CHATS', icon: 'internaldrive.fill', iconBg: '#5856D6', label: 'Storage', value: storage !== null ? formatBytes(storage) : undefined, keywords: 'space data clear photos voice', onPress: go('/settings/storage') },
+    // Notifications (per platform)
+    ...(Platform.OS === 'ios'
+      ? [
+          { key: 'lock', section: 'NOTIFICATIONS', icon: 'bell.badge.fill', iconBg: '#FF3B30', label: 'Lock-Screen Alerts', value: bark === null ? undefined : bark ? 'Connected' : 'Off', keywords: 'bark push notification', onPress: go('/settings/notifications') },
+        ] as Item[]
+      : []),
+    ...(Platform.OS === 'android'
+      ? [
+          { key: 'notif', section: 'NOTIFICATIONS', icon: 'bell.badge.fill', iconBg: '#FF3B30', label: 'Notification Settings', keywords: 'push alerts sound', onPress: () => Linking.openSettings().catch(() => {}) },
+          { key: 'battery', section: 'NOTIFICATIONS', icon: 'bolt.fill', iconBg: '#34C759', label: 'Battery Optimization', subtitle: 'Set to Unrestricted so alerts arrive when iChat is closed.', keywords: 'background autostart', onPress: openBatterySettings },
+        ] as Item[]
+      : []),
+    ...(Platform.OS === 'web'
+      ? [
+          { key: 'webpush', section: 'NOTIFICATIONS', icon: 'bell.fill', iconBg: '#FF3B30', label: 'Message Notifications', value: pushState === 'on' ? 'On' : pushState === 'off' ? 'Off' : pushState === 'denied' ? 'Blocked' : 'Unavailable', keywords: 'push alerts browser', onPress: pushState === 'off' ? turnOnPush : undefined },
+        ] as Item[]
+      : []),
+    ...(Platform.OS !== 'web'
+      ? [{ key: 'quiet', section: 'NOTIFICATIONS', icon: 'moon.fill', iconBg: '#5856D6', label: 'Alert Options', value: quietValue, keywords: 'quiet hours do not disturb mute stories', onPress: go('/settings/quiet-hours') } as Item]
+      : []),
+    // Privacy & security
+    { key: 'blocked', section: 'PRIVACY & SECURITY', icon: 'hand.raised.fill', iconBg: '#FF3B30', label: 'Blocked Users', value: blocked.length ? String(blocked.length) : 'None', keywords: 'block', onPress: go('/settings/blocked') },
+    { key: 'account', section: 'PRIVACY & SECURITY', icon: 'person.crop.circle', iconBg: '#0A84FF', label: 'Account & Data', value: user?.emailVerified === false ? 'Verify email' : undefined, keywords: 'email password delete verify', onPress: go('/settings/account') },
+    ...(isAdmin
+      ? [{ key: 'admin', section: 'PRIVACY & SECURITY', icon: 'person.badge.key.fill', iconBg: '#1C1C1E', label: 'Admin Dashboard', keywords: 'users reports invites', onPress: () => (Platform.OS === 'web' ? router.push('/admin' as Href) : toast.info('Open iChat in a browser and go to /admin.')) } as Item]
+      : []),
+    // App
+    { key: 'whatsnew', section: 'APP', icon: 'sparkles', iconBg: '#AF52DE', label: 'What’s New', value: `Build ${CURRENT_BUILD}`, keywords: 'changes release notes version', onPress: () => setWhatsNew(true) },
+    ...(appUpdatesEnabled
+      ? [{ key: 'update', section: 'APP', icon: 'arrow.clockwise', iconBg: '#34C759', label: 'Check for Updates', value: updateValue, keywords: 'update version build install', onPress: () => update.check() } as Item]
+      : []),
+    { key: 'terms', section: 'APP', icon: 'doc.text', iconBg: '#8E8E93', label: 'Terms of Use', keywords: 'about legal privacy policy', onPress: () => router.push('/terms') },
+  ];
+
+  const footers: Record<string, string | undefined> = {
+    NOTIFICATIONS:
+      Platform.OS === 'ios'
+        ? 'Get new messages and calls on your lock screen, even when iChat is closed.'
+        : Platform.OS === 'android'
+          ? 'If alerts stop when iChat is closed, also turn on Autostart (Xiaomi, Oppo, Vivo, Realme).'
+          : pushState === 'needs-install'
+            ? 'On iPhone, add iChat to your Home Screen and open it from there to turn on notifications.'
+            : undefined,
+    'PRIVACY & SECURITY': 'Only people in a chat can read its messages. Your email is never shown to other users.',
+  };
+
+  const term = search.trim().toLowerCase();
+  const results = term
+    ? items.filter((i) => `${i.label} ${i.keywords ?? ''} ${i.section}`.toLowerCase().includes(term))
+    : null;
+  const sections = [...new Set(items.map((i) => i.section))];
+
+  const renderRow = (i: Item) => (
+    <Row key={i.key} icon={i.icon} iconBg={i.iconBg} label={i.label} value={i.value} subtitle={i.subtitle} onPress={i.onPress} />
+  );
 
   return (
     <View style={styles.flex}>
-    <AuroraBackground />
-    <ScrollView
-      style={styles.transparent}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.content}>
-      {Platform.OS === 'web' ? (
-        <View style={styles.webHeader}>
-          <LargeTitleHeader title="Settings" />
-        </View>
-      ) : null}
-
-      {/* Profile hero: gradient cover, photo (camera button changes it), name, email. */}
-      <View style={[styles.card, styles.hero, { backgroundColor: theme.glassCard, borderColor: theme.glassBorder }]}>
-        <View
-          style={[
-            styles.cover,
-            {
-              backgroundColor: bubbleColor,
-              backgroundImage: `linear-gradient(135deg, ${bubbleColor} 0%, ${bubbleColor}B3 50%, #FF6CAB 100%)`,
-            },
-          ]}
-        />
-        <View style={styles.avatarWrap}>
-          <View style={[styles.avatarRing, { backgroundColor: theme.card }]}>
-            <Avatar id={user!.uid} name={name} size={104} uri={myProfile?.avatarUrl} />
+      <AuroraBackground />
+      <ScrollView
+        style={styles.transparent}
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={settingsStyles.content}>
+        {Platform.OS === 'web' ? (
+          <View style={styles.webHeader}>
+            <LargeTitleHeader title="Settings" />
           </View>
-          <Pressable
-            onPress={() => setPhotoSheet(true)}
-            disabled={uploading}
-            accessibilityRole="button"
-            accessibilityLabel="Change profile photo"
-            hitSlop={10}
-            style={({ pressed }) => [
-              styles.cameraBadge,
-              { backgroundColor: bubbleColor, borderColor: theme.card, opacity: pressed ? 0.7 : 1 },
-            ]}>
-            {uploading ? (
-              <ActivityIndicator size="small" color="#fff" />
-            ) : (
-              <Icon name="camera.fill" size={15} color="#fff" fallback="📷" />
-            )}
-          </Pressable>
-        </View>
-        <Pressable
-          onPress={editName}
-          accessibilityRole="button"
-          accessibilityHint="Edit your name"
-          hitSlop={6}
-          style={styles.nameRow}>
-          <Text style={[styles.profileName, { color: theme.text }]} numberOfLines={1}>
-            {name}
-          </Text>
-          <Icon name="pencil" size={14} color={theme.textSecondary} fallback="✎" />
-        </Pressable>
-        <Text style={[styles.profileEmail, { color: theme.textSecondary }]} numberOfLines={1}>
-          {user?.email}
-        </Text>
-        <View style={[styles.statusPill, { backgroundColor: 'rgba(52,199,89,0.14)' }]}>
-          <View style={styles.statusDot} />
-          <Text style={styles.statusText}>Active now</Text>
-        </View>
-      </View>
-
-      <Section title="PROFILE">
-        <Row icon="pencil" iconBg="#007AFF" label="Edit Name" value={name} onPress={editName} />
-        <Row icon="text.quote" iconBg="#AF52DE" label="Bio" value={bio || 'Add'} onPress={editBio} />
-      </Section>
-
-      <Section title="CHATS">
-        <Row
-          icon="paintbrush.fill"
-          iconBg="#AF52DE"
-          label="Appearance"
-          onPress={() => router.push('/settings/appearance' as Href)}
-        />
-        <Row
-          icon="star.fill"
-          iconBg="#FFCC00"
-          label="Starred Messages"
-          onPress={() => router.push('/settings/starred' as Href)}
-        />
-        <Row
-          icon="internaldrive.fill"
-          iconBg="#5856D6"
-          label="Storage"
-          onPress={() => router.push('/settings/storage' as Href)}
-        />
-        <Row
-          icon="clock.arrow.circlepath"
-          iconBg="#FF9500"
-          label="Story Archive"
-          onPress={() => router.push('/settings/story-archive' as Href)}
-        />
-      </Section>
-
-      {Platform.OS === 'ios' ? (
-        <Section title="NOTIFICATIONS" footer="Get new messages and calls on your lock screen, even when iChat is closed.">
-          <Row
-            icon="bell.badge.fill"
-            iconBg="#FF3B30"
-            label="Lock-Screen Alerts"
-            onPress={() => router.push('/settings/notifications' as Href)}
-          />
-          <Row
-            icon="moon.fill"
-            iconBg="#5856D6"
-            label="Alert Options"
-            onPress={() => router.push('/settings/quiet-hours' as Href)}
-          />
-        </Section>
-      ) : null}
-
-      {Platform.OS === 'android' ? (
-        <Section
-          title="NOTIFICATIONS"
-          footer="If alerts stop when iChat is closed: set Battery to Unrestricted and turn on Autostart (Xiaomi, Oppo, Vivo, Realme), and keep both Messages and Calls notifications on.">
-          <Row icon="bell.badge.fill" iconBg="#FF3B30" label="Notification Settings" onPress={() => Linking.openSettings().catch(() => {})} />
-          <Row icon="bolt.fill" iconBg="#34C759" label="Battery Optimization" onPress={openBatterySettings} />
-          <Row icon="moon.fill" iconBg="#5856D6" label="Alert Options" onPress={() => router.push('/settings/quiet-hours' as Href)} />
-        </Section>
-      ) : null}
-
-      {Platform.OS === 'web' ? (
-        <Section
-          title="NOTIFICATIONS"
-          footer={
-            pushState === 'needs-install'
-              ? 'On iPhone, add iChat to your Home Screen (Share → Add to Home Screen) and open it from there to turn on notifications.'
-              : pushState === 'denied'
-                ? 'Notifications are blocked. Allow them for this site in your browser or iPhone Settings.'
-                : pushState === 'unsupported'
-                  ? 'Notifications are not available in this browser or are not set up yet.'
-                  : undefined
-          }>
-          <Row
-            icon="bell.fill"
-            iconBg="#FF3B30"
-            label="Message Notifications"
-            value={
-              pushState === 'on' ? 'On' : pushState === 'off' ? 'Off' : pushState === 'denied' ? 'Blocked' : 'Unavailable'
-            }
-            onPress={pushState === 'off' ? turnOnPush : undefined}
-          />
-        </Section>
-      ) : null}
-
-      {isAdmin ? (
-        <Section title="ADMIN" footer="Users, reports, invites and app settings. Opens the web dashboard.">
-          <Row
-            icon="person.badge.key.fill"
-            iconBg="#1C1C1E"
-            label="Admin Dashboard"
-            onPress={() =>
-              Platform.OS === 'web'
-                ? router.push('/admin' as Href)
-                : toast.info('Open iChat in a browser and go to /admin.')
-            }
-          />
-        </Section>
-      ) : null}
-
-      <Section title="PRIVACY & SECURITY" footer="Only people in a chat can read its messages. Your email is never shown to other users.">
-        <Row
-          icon="hand.raised.fill"
-          iconBg="#FF3B30"
-          label="Blocked Users"
-          value={blocked.length ? String(blocked.length) : undefined}
-          onPress={() => router.push('/settings/blocked' as Href)}
-        />
-        <Row
-          icon="doc.text"
-          iconBg="#8E8E93"
-          label="Terms of Use"
-          onPress={() => router.push('/terms')}
-        />
-      </Section>
-
-      <Section
-        title="APP"
-        footer={appUpdatesEnabled ? 'Updates download by themselves when iChat opens and apply the next time it starts.' : undefined}>
-        <Row icon="sparkles" iconBg="#AF52DE" label="What’s New" value={`Build ${CURRENT_BUILD}`} onPress={() => setWhatsNew(true)} />
-        {appUpdatesEnabled ? (
-          <Row
-            icon="arrow.clockwise"
-            iconBg="#34C759"
-            label="Check for Updates"
-            value={update.state === 'checking' ? 'Checking…' : update.state === 'latest' ? 'Up to date' : undefined}
-            onPress={() => update.check()}
-          />
         ) : null}
-      </Section>
+
+        {/* Search */}
+        <View style={[styles.search, { backgroundColor: theme.glassCard, borderColor: theme.glassBorder }]}>
+          <Icon name="magnifyingglass" size={16} color={theme.textSecondary} fallback="" />
+          <TextInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search settings"
+            placeholderTextColor={theme.textSecondary}
+            autoCorrect={false}
+            returnKeyType="search"
+            style={[styles.searchInput, { color: theme.text }]}
+          />
+          {search ? (
+            <Pressable onPress={() => setSearch('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear search">
+              <Icon name="xmark.circle.fill" size={17} color={theme.textSecondary} fallback="" />
+            </Pressable>
+          ) : null}
+        </View>
+
+        {results ? (
+          <Animated.View entering={FadeIn.duration(150)}>
+            {results.length ? (
+              <Section title="RESULTS">{results.map(renderRow)}</Section>
+            ) : (
+              <Text style={[styles.noResults, { color: theme.textSecondary }]}>No settings match “{search.trim()}”.</Text>
+            )}
+          </Animated.View>
+        ) : (
+          <>
+            {/* Profile card → Edit Profile */}
+            <Pressable
+              onPress={go('/settings/edit-profile')}
+              accessibilityRole="button"
+              accessibilityLabel={`${name}, edit profile`}
+              style={({ pressed }) => [
+                settingsStyles.card,
+                styles.profile,
+                { backgroundColor: theme.glassCard, borderColor: theme.glassBorder, opacity: pressed ? 0.85 : 1 },
+              ]}>
+              <View style={[styles.avatarRing, { backgroundImage: `linear-gradient(135deg, ${theme.accent} 0%, #FF6CAB 100%)` }]}>
+                <View style={[styles.avatarGap, { backgroundColor: theme.background }]}>
+                  <Avatar id={uid ?? ''} name={name} size={60} uri={profile?.avatarUrl} />
+                </View>
+              </View>
+              <View style={styles.profileText}>
+                <Text style={[styles.profileName, { color: theme.text }]} numberOfLines={1}>
+                  {name}
+                </Text>
+                <Text style={[styles.profileBio, { color: profile?.bio ? theme.text : theme.textSecondary }]} numberOfLines={2}>
+                  {profile?.bio || 'Add a bio'}
+                </Text>
+                <Text style={[styles.profileEmail, { color: theme.textSecondary }]} numberOfLines={1}>
+                  {user?.email}
+                </Text>
+              </View>
+              <Icon name="chevron.right" size={14} color={theme.textSecondary} fallback="" />
+            </Pressable>
+
+            {sections.map((section) => (
+              <Section key={section} title={section} footer={footers[section]}>
+                {items.filter((i) => i.section === section).map(renderRow)}
+              </Section>
+            ))}
+
+            {/* Log out, on its own */}
+            <Pressable
+              onPress={confirmLogout}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                settingsStyles.card,
+                styles.logout,
+                { backgroundColor: theme.glassCard, borderColor: theme.glassBorder, opacity: pressed ? 0.75 : 1 },
+              ]}>
+              <Icon name="rectangle.portrait.and.arrow.right" size={17} color="#FF3B30" fallback="" />
+              <Text style={styles.logoutText}>Log Out</Text>
+            </Pressable>
+
+            {/* Brand footer */}
+            <View style={styles.footer}>
+              <Image source={appIcon} style={styles.footerIcon} contentFit="cover" />
+              <Text style={[styles.footerName, { color: theme.text }]}>iChat</Text>
+              <Text style={[styles.footerMeta, { color: theme.textSecondary }]}>
+                Version {Constants.expoConfig?.version ?? ''}
+                {buildLabel() ? ` · ${buildLabel()}` : ''}
+              </Text>
+              {storage !== null ? (
+                <Text style={[styles.footerMeta, { color: theme.textSecondary }]}>
+                  {formatBytes(storage)} of {formatBytes(FREE_STORAGE_BYTES)} used
+                </Text>
+              ) : null}
+              {updatedLabel() ? (
+                <Text style={[styles.footerMeta, { color: theme.textSecondary }]}>{updatedLabel()}</Text>
+              ) : null}
+            </View>
+          </>
+        )}
+      </ScrollView>
+
       {whatsNew ? (
         <ReleaseNotesSheet
           eyebrow={`YOU’RE ON BUILD ${CURRENT_BUILD}`}
@@ -386,166 +296,44 @@ export default function SettingsScreen() {
         />
       ) : null}
       {update.sheet}
-
-      <Section title="ACCOUNT">
-        <Row
-          icon="rectangle.portrait.and.arrow.right"
-          iconBg="#8E8E93"
-          label="Log Out"
-          onPress={confirmLogout}
-        />
-        <Row
-          icon="person.crop.circle.badge.xmark"
-          iconBg="#FF3B30"
-          label="Delete Account"
-          destructive
-          onPress={confirmDeleteAccount}
-        />
-      </Section>
-
-      <Text style={[styles.footer, { color: theme.textSecondary }]}>
-        iChat {Constants.expoConfig?.version ?? ''}
-        {buildLabel() ? ` (${buildLabel()})` : ''}
-        {updatedLabel() ? ` · ${updatedLabel()}` : ''}
-      </Text>
-
-      <ActionSheet
-        visible={photoSheet}
-        title="Profile Photo"
-        onClose={() => setPhotoSheet(false)}
-        options={[
-          ...(Platform.OS !== 'web'
-            ? [{ label: 'Take Photo', icon: 'camera.fill' as const, fallback: '📷', onPress: () => changePhoto('camera') }]
-            : []),
-          { label: 'Choose from Library', icon: 'photo.on.rectangle', fallback: '🖼', onPress: () => changePhoto('library') },
-        ]}
-      />
-    </ScrollView>
     </View>
-  );
-}
-
-function Section({ title, footer, children }: {
-  title: string;
-  footer?: string;
-  children: React.ReactNode;
-}) {
-  const theme = useTheme();
-  return (
-    <View>
-      <Text style={[styles.sectionHeader, { color: theme.textSecondary }]}>{title}</Text>
-      <View style={[styles.card, { backgroundColor: theme.glassCard, borderColor: theme.glassBorder }]}>
-        {/* Pulled 1pt under the card's clipped edge: hides the last row's separator. */}
-        <View style={styles.lastRowClip}>{children}</View>
-      </View>
-      {footer ? (
-        <Text style={[styles.sectionFooter, { color: theme.textSecondary }]}>{footer}</Text>
-      ) : null}
-    </View>
-  );
-}
-
-function Row({ icon, iconBg, label, value, destructive, onPress }: {
-  icon: IconName;
-  iconBg: string;
-  label: string;
-  value?: string;
-  destructive?: boolean;
-  onPress?: () => void;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : 'text'}
-      style={({ pressed }) => [styles.cell, pressed && { backgroundColor: theme.backgroundSelected }]}>
-      <View style={[styles.cellIcon, { backgroundColor: iconBg }]}>
-        <Icon name={icon} size={15} color="#fff" fallback="•" />
-      </View>
-      <View style={[styles.cellBody, { borderBottomColor: theme.separator }]}>
-        <Text
-          style={[styles.cellText, { color: destructive ? '#FF3B30' : theme.text }]}
-          numberOfLines={1}>
-          {label}
-        </Text>
-        {value ? (
-          <Text style={[styles.cellValue, { color: theme.textSecondary }]} numberOfLines={1}>
-            {value}
-          </Text>
-        ) : null}
-        {onPress && !destructive ? (
-          <Icon name="chevron.right" size={13} color={theme.textSecondary} fallback="" />
-        ) : null}
-      </View>
-    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: Spacing.three, gap: Spacing.two, paddingBottom: Spacing.six },
-  // LargeTitleHeader has its own side padding; cancel the list's so titles line up.
-  webHeader: { marginHorizontal: -Spacing.three, marginTop: -Spacing.three },
   flex: { flex: 1 },
   transparent: { backgroundColor: 'transparent' },
-  card: { borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, boxShadow: Elevation.card, overflow: 'hidden' },
-  hero: {
-    alignItems: 'center',
-    paddingBottom: Spacing.four,
-    paddingHorizontal: Spacing.three,
-    gap: 4,
-    borderRadius: 20,
-  },
-  cover: { alignSelf: 'stretch', height: 92, marginHorizontal: -Spacing.three },
-  avatarWrap: { marginTop: -58, marginBottom: 6 },
-  avatarRing: { padding: 4, borderRadius: 60 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, maxWidth: '90%' },
-  statusPill: {
+  // LargeTitleHeader has its own side padding; cancel the list's so titles line up.
+  webHeader: { marginHorizontal: -Spacing.three, marginTop: -Spacing.three },
+  search: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    gap: 8,
+    height: 40,
     borderRadius: 12,
+    paddingHorizontal: 12,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  statusDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#34C759' },
-  statusText: { fontSize: 12, fontWeight: '600', color: '#34C759' },
-  cameraBadge: {
-    position: 'absolute',
-    right: 2,
-    bottom: 2,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
-  },
-  profileName: { fontSize: 24, fontWeight: '700', letterSpacing: -0.3, flexShrink: 1 },
-  profileEmail: { fontSize: 15 },
-  lastRowClip: { marginBottom: -1 },
-  sectionHeader: { ...Type.footnote, letterSpacing: 0.2, marginTop: Spacing.three, marginBottom: 6, marginLeft: Spacing.three },
-  sectionFooter: { fontSize: 13, lineHeight: 18, marginTop: 6, marginHorizontal: Spacing.three },
-  cell: { flexDirection: 'row', alignItems: 'center', paddingLeft: Spacing.three, gap: 12 },
-  cellIcon: {
-    width: 29,
-    height: 29,
-    borderRadius: 7,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cellBody: {
-    flex: 1,
+  searchInput: { flex: 1, fontSize: 16, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}) },
+  noResults: { textAlign: 'center', fontSize: 15, marginTop: Spacing.four },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: Spacing.three, borderRadius: 20 },
+  avatarRing: { padding: 2.5, borderRadius: 40 },
+  avatarGap: { padding: 2.5, borderRadius: 38 },
+  profileText: { flex: 1, gap: 2 },
+  profileName: { fontSize: 20, fontWeight: '700', letterSpacing: -0.3 },
+  profileBio: { fontSize: 14, lineHeight: 19 },
+  profileEmail: { fontSize: 13 },
+  logout: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    minHeight: 48,
-    paddingRight: Spacing.three,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    justifyContent: 'center',
+    gap: 8,
+    height: 52,
+    marginTop: Spacing.three,
   },
-  cellText: { flex: 1, fontSize: 17 },
-  cellValue: { fontSize: 17, maxWidth: 160 },
-  footer: { textAlign: 'center', fontSize: 13, marginTop: Spacing.four },
+  logoutText: { color: '#FF3B30', fontSize: 17, fontWeight: '600' },
+  footer: { alignItems: 'center', gap: 3, marginTop: Spacing.four },
+  footerIcon: { width: 44, height: 44, borderRadius: 11, marginBottom: 6 },
+  footerName: { fontSize: 15, fontWeight: '700' },
+  footerMeta: { fontSize: 12 },
 });

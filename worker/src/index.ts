@@ -10,7 +10,7 @@
  *   POST /story-posted   { storyId }             → "X posted a story" to their contacts
  *   POST /moment-activity { momentId, kind, text?, replyTo? } → "X liked / commented on your moment"
  *                                                  (+ "X replied" to the comment's author)
- *   cron (hourly)                                → delete expired stories and their photos
+ *   cron (every 15 min)                          → "update available" alerts; hourly: delete expired stories
  *   POST /admin/users                            → every account (admins only, config/admins.uids)
  *   POST /admin/user/disable { uid, disabled }   → block / allow sign-in
  *   POST /admin/user/delete  { uid }             → delete the account and its profile data
@@ -32,6 +32,8 @@ export interface Env {
   APP_URL: string;
   /** uid → Bark settings (wrangler.toml [[kv_namespaces]]). */
   BARK?: KVNamespace;
+  /** Runtime versions (app.json "version") whose phones get "update available" alerts. */
+  UPDATE_RUNTIMES?: string;
 }
 
 const CORS = {
@@ -870,8 +872,114 @@ async function streamToken(env: Env, uid: string) {
   return json({ token: `${header}.${payload}.${b64url(sig)}` });
 }
 
+// ── "Update available" alerts ──
+
+const UPDATE_PROJECT = '95256ccb-3d53-412f-a563-b3aaef1f2aa6';
+/** Phone builds from this commit time on (27 Nov, e041568) can install updates themselves. */
+const OTA_SINCE = 1795796527;
+
+type PublishedUpdate = { build: number; title: string; buildTime: number };
+
+/** The newest update on the production channel, read like a phone would (no download). */
+async function latestUpdate(platform: 'ios' | 'android', runtime: string): Promise<PublishedUpdate | null> {
+  const res = await fetch(`https://u.expo.dev/${UPDATE_PROJECT}`, {
+    headers: {
+      'expo-platform': platform,
+      'expo-runtime-version': runtime,
+      'expo-channel-name': 'production',
+      'expo-protocol-version': '1',
+      accept: 'multipart/mixed,application/expo+json,application/json',
+    },
+  });
+  if (!res.ok) return null;
+  const text = await res.text();
+  const start = text.indexOf('{"id"');
+  if (start < 0) return null;
+  // The manifest part ends where the next multipart boundary starts.
+  const end = text.indexOf('\r\n--', start);
+  try {
+    const manifest = JSON.parse(text.slice(start, end > 0 ? end : undefined)) as {
+      extra?: { expoClient?: { extra?: { build?: number; buildTime?: number; changelog?: { title?: string }[] } } };
+    };
+    const extra = manifest.extra?.expoClient?.extra;
+    if (typeof extra?.build !== 'number') return null;
+    return { build: extra.build, title: extra.changelog?.[0]?.title ?? 'Improvements and fixes', buildTime: Number(extra.buildTime) || 0 };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Every 15 minutes: when a new build is published, alert the people whose phone can
+ * install it and doesn't have it yet (Bark on iPhone, FCM on Android). Tapping opens
+ * iChat on the "Build N is ready" card. Each build is announced once per platform.
+ */
+async function announceUpdates(env: Env) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT || !env.BARK) return 0;
+  const runtimes = (env.UPDATE_RUNTIMES ?? '1.0.0').split(',').map((r) => r.trim()).filter(Boolean);
+  let sent = 0;
+  for (const platform of ['ios', 'android'] as const) {
+    for (const runtime of runtimes) {
+      const update = await latestUpdate(platform, runtime);
+      if (!update) continue;
+      const key = `update-announced:${platform}:${runtime}`;
+      if (update.build <= (Number(await env.BARK.get(key)) || 0)) continue;
+      await env.BARK.put(key, String(update.build));
+      const title = `iChat Build ${update.build} is available`;
+      const users = await listDocs(env, 'users');
+      for (const user of users) {
+        const uid = user.name?.split('/').pop();
+        const app = user.fields?.apps?.mapValue?.fields?.[platform]?.mapValue?.fields;
+        const builtAt = Number(app?.buildTime?.integerValue ?? app?.buildTime?.doubleValue ?? 0);
+        // Too old to update over the air, or already on this build (or newer).
+        if (!uid || builtAt < OTA_SINCE || (update.buildTime && builtAt >= update.buildTime)) continue;
+        const push = await getDoc(env, `users/${uid}/private/push`);
+        const quiet = parseQuiet(push);
+        const silent = !!quiet && isQuietNow(quiet);
+        if (platform === 'ios') {
+          const bark = await barkSettings(env, uid);
+          if (!bark) continue;
+          const res = await sendBark(bark, { title, body: update.title, url: 'ichat://chats?update=1', group: 'updates', id: `update-${update.build}`, silent });
+          if (res.ok) sent++;
+          continue;
+        }
+        const auth = `Bearer ${await accessToken(env)}`;
+        for (const token of strings(push?.fields?.androidTokens)) {
+          const res = await fetch(`https://fcm.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/messages:send`, {
+            method: 'POST',
+            headers: { Authorization: auth, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              message: {
+                token,
+                notification: { title, body: update.title },
+                // Read by the app when tapped (src/app/_layout.tsx → the update card).
+                data: { update: String(update.build) },
+                android: {
+                  priority: 'NORMAL',
+                  ttl: '604800s',
+                  notification: { channel_id: silent ? 'quiet' : 'messages', tag: 'ichat-update', ...(silent ? {} : { sound: 'default' }) },
+                },
+              },
+            }),
+          });
+          if (res.ok) sent++;
+        }
+      }
+    }
+  }
+  return sent;
+}
+
 export default {
-  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+  async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(
+      announceUpdates(env).then(
+        (n) => n && console.log(`update alerts: ${n} sent`),
+        (err) => console.error('update alerts failed', err)
+      )
+    );
+    // Stories: once an hour is plenty (the cron runs every 15 minutes).
+    if (new Date(controller.scheduledTime).getUTCMinutes() >= 15) return;
     ctx.waitUntil(
       cleanUpStories(env).then(
         (n) => console.log(`story clean-up: ${n} expired`),

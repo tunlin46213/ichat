@@ -9,6 +9,15 @@ import { haptics } from '@/lib/haptics';
 
 const DISMISSED_KEY = 'ichat.updateDismissedBuild';
 
+// "Update available" alert tapped: check now and show the card even if put off before.
+// Kept as a flag too, for a tap that starts iChat before the notifier is mounted.
+let pendingCheck = false;
+const checkListeners = new Set<() => void>();
+export function requestUpdateCheck() {
+  pendingCheck = true;
+  checkListeners.forEach((l) => l());
+}
+
 /**
  * Check → show the new build's notes → install only if the person taps Install.
  * `check({ quiet: true })` is the background check: no toasts, and a build the person
@@ -90,6 +99,21 @@ export function UpdateNotifier() {
     return () => {
       clearTimeout(first);
       sub.remove();
+    };
+  }, []);
+
+  // From an "update available" alert: right away, no hourly limit, even a dismissed build.
+  useEffect(() => {
+    const onRequest = () => {
+      if (!pendingCheck) return;
+      pendingCheck = false;
+      last.current = Date.now();
+      checkRef.current();
+    };
+    checkListeners.add(onRequest);
+    onRequest();
+    return () => {
+      checkListeners.delete(onRequest);
     };
   }, []);
   return sheet;

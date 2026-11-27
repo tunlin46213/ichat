@@ -1,5 +1,5 @@
-import { router, Stack, type Href } from 'expo-router';
-import { useRef, useState } from 'react';
+import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, {
@@ -65,6 +65,7 @@ import { haptics } from '@/lib/haptics';
 import { mediaErrorMessage, pickStoryImage } from '@/lib/media';
 import { setStoryDraft } from '@/lib/stories';
 import { setStoriesMuted, useStoryPrefs } from '@/lib/story-prefs';
+import { requestUpdateCheck } from '@/components/update-sheet';
 
 type Filter = 'all' | 'unread' | 'online';
 type ListItem = Chat | { kind: 'section'; id: string; title: string; count: number };
@@ -81,6 +82,13 @@ function SectionHeader({ title, count }: { title: string; count: number }) {
 }
 
 export default function ChatsScreen() {
+  // ichat://chats?update=1 — the "iChat Build N is available" alert on iPhone (Bark).
+  const { update: updateLink } = useLocalSearchParams<{ update?: string }>();
+  useEffect(() => {
+    if (!updateLink) return;
+    requestUpdateCheck();
+    router.setParams({ update: undefined });
+  }, [updateLink]);
   const { user } = useAuth();
   const { chats: allChats, error } = useChats();
   const { blocked } = useBlocks();

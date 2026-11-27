@@ -36,6 +36,8 @@ export default function SettingsLayout() {
       <Stack.Screen name="storage" options={{ title: 'Storage' }} />
       <Stack.Screen name="quiet-hours" options={{ title: 'Alert Options' }} />
       <Stack.Screen name="story-archive" options={{ title: 'Story Archive' }} />
+      <Stack.Screen name="edit-profile" options={{ title: 'Edit Profile' }} />
+      <Stack.Screen name="account" options={{ title: 'Account & Data' }} />
     </Stack>
   );
 }

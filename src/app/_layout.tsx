@@ -9,7 +9,7 @@ import { CallsProvider } from '@/calls/calls-provider';
 import { ConnectingScreen } from '@/components/connecting-screen';
 import { InAppBanner } from '@/components/in-app-banner';
 import { PromptHost } from '@/components/prompt';
-import { UpdateNotifier } from '@/components/update-sheet';
+import { requestUpdateCheck, UpdateNotifier } from '@/components/update-sheet';
 import { WhatsNewHost } from '@/components/whats-new';
 import { ToastHost } from '@/components/toast';
 import { PhoneFrame } from '@/components/phone-frame';
@@ -50,6 +50,11 @@ function RootNavigator() {
     if (Platform.OS === 'web' || !signedIn) return;
     const open = (response: Notifications.NotificationResponse) => {
       const data = response.notification.request.content.data as Partial<ChatNotificationData>;
+      // "iChat Build N is available" (Android): offer to install it.
+      if (data?.update) {
+        requestUpdateCheck();
+        return;
+      }
       // "Bae liked / commented on your moment": open it.
       if (data?.moment) {
         router.push({ pathname: '/moment/[id]', params: { id: data.moment } });

@@ -7,6 +7,8 @@ preview_urls = false
 [vars]
 FIREBASE_PROJECT_ID = "ichat-2a37f"
 APP_URL = "https://ichat-2a37f.web.app"
+# app.json "version" values whose phones get update alerts (add the new one after a native rebuild).
+UPDATE_RUNTIMES = "1.0.0"
 
 # Secrets (never commit them):
 #   npx wrangler secret put FIREBASE_SERVICE_ACCOUNT   ← paste the whole service-account JSON
@@ -17,6 +19,6 @@ APP_URL = "https://ichat-2a37f.web.app"
 binding = "BARK"
 id = "edc6ed9dfcdc4b518864a7ac524ca899"
 
-# Hourly: delete expired stories and their photos (src/index.ts → scheduled).
+# Every 15 min: "update available" alerts; hourly: delete expired stories (src/index.ts → scheduled).
 [triggers]
-crons = ["0 * * * *"]
+crons = ["*/15 * * * *"]
