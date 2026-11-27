@@ -1,7 +1,7 @@
 import { BlurView } from 'expo-blur';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeOutUp, SlideInUp } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FullWindowOverlay } from 'react-native-screens';
 
@@ -87,10 +87,11 @@ function ToastView({ toast: data }: { toast: ToastData }) {
     data.kind === 'error' ? Semantic.danger : data.kind === 'success' ? Semantic.success : theme.accent;
   const icon = data.icon ?? DEFAULT_ICON[data.kind].icon;
   return (
-    <View style={[styles.wrap, { top: insets.top + 8 }]} pointerEvents="none">
+    // Near the bottom, just above the tab bar (and the home indicator), not over the header.
+    <View style={[styles.wrap, { bottom: insets.bottom + BOTTOM_OFFSET }]} pointerEvents="none">
       <Animated.View
-        entering={SlideInUp.springify().damping(18)}
-        exiting={FadeOutUp.duration(200)}
+        entering={FadeInDown.duration(220)}
+        exiting={FadeOutDown.duration(180)}
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
         style={[styles.pill, { borderColor: theme.separator }]}>
@@ -107,6 +108,9 @@ function ToastView({ toast: data }: { toast: ToastData }) {
     </View>
   );
 }
+
+/** Clears the tab bar (iOS / web floating bar ≈ 64 pt, Android ≈ 56). */
+const BOTTOM_OFFSET = Platform.OS === 'android' ? 72 : 76;
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 1000 },

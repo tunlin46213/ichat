@@ -1,5 +1,16 @@
 [
   {
+    "build": 7,
+    "title": "Calmer messages",
+    "items": [
+      {
+        "icon": "info.circle",
+        "color": "#0A84FF",
+        "text": "Short messages like “Copied” now appear near the bottom of the screen, not over the header."
+      }
+    ]
+  },
+  {
     "build": 6,
     "title": "Clearer updates",
     "items": [
