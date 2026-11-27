@@ -34,6 +34,8 @@ import { mediaErrorMessage, pickImage, updateAvatar } from '@/lib/media';
 import { enableWebPush, getWebPushState, type WebPushState } from '@/lib/push';
 import { buildLabel } from '@/lib/runtime';
 import { appUpdatesEnabled, downloadLatestUpdate, restartWithUpdate, updateLabel } from '@/lib/app-updates';
+import { WhatsNewSheet } from '@/components/whats-new';
+import { CHANGELOG } from '@/constants/changelog';
 import { useIsAdmin } from '@/lib/admin';
 import { openBatterySettings } from '@/components/banners';
 
@@ -146,6 +148,7 @@ export default function SettingsScreen() {
     });
   }
 
+  const [whatsNew, setWhatsNew] = useState(false);
   const [updateState, setUpdateState] = useState<'idle' | 'checking' | 'latest' | 'ready'>('idle');
   function checkUpdates() {
     if (updateState === 'checking') return;
@@ -379,8 +382,11 @@ export default function SettingsScreen() {
         />
       </Section>
 
-      {appUpdatesEnabled ? (
-        <Section title="APP" footer="Updates download by themselves when iChat opens and apply the next time it starts.">
+      <Section
+        title="APP"
+        footer={appUpdatesEnabled ? 'Updates download by themselves when iChat opens and apply the next time it starts.' : undefined}>
+        <Row icon="sparkles" iconBg="#AF52DE" label="What’s New" value={CHANGELOG[0]?.date} onPress={() => setWhatsNew(true)} />
+        {appUpdatesEnabled ? (
           <Row
             icon="arrow.clockwise"
             iconBg="#34C759"
@@ -396,8 +402,9 @@ export default function SettingsScreen() {
             }
             onPress={checkUpdates}
           />
-        </Section>
-      ) : null}
+        ) : null}
+      </Section>
+      {whatsNew ? <WhatsNewSheet entries={CHANGELOG.slice(0, 3)} onClose={() => setWhatsNew(false)} /> : null}
 
       <Section title="ACCOUNT">
         <Row

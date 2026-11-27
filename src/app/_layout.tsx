@@ -9,6 +9,7 @@ import { CallsProvider } from '@/calls/calls-provider';
 import { ConnectingScreen } from '@/components/connecting-screen';
 import { InAppBanner } from '@/components/in-app-banner';
 import { PromptHost } from '@/components/prompt';
+import { WhatsNewHost } from '@/components/whats-new';
 import { ToastHost } from '@/components/toast';
 import { PhoneFrame } from '@/components/phone-frame';
 import { Colors } from '@/constants/theme';
@@ -152,7 +153,12 @@ function RootNavigator() {
 function SignedInOverlays() {
   const { user, initializing } = useAuth();
   if (initializing || !user) return null;
-  return <InAppBanner />;
+  return (
+    <>
+      <InAppBanner />
+      <WhatsNewHost />
+    </>
+  );
 }
 
 /** Navigation colors follow Settings → Appearance (mode and accent color). */
