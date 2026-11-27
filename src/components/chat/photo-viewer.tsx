@@ -35,6 +35,7 @@ import { haptics } from '@/lib/haptics';
 import { savePhotoToLibrary, saveLabel } from '@/lib/save-photo';
 
 import { useMediaUri } from './media-content';
+import { useDismissKeyboard } from '@/hooks/use-dismiss-keyboard';
 
 const MAX_ZOOM = 4;
 const DOUBLE_TAP_ZOOM = 2.5;
@@ -53,6 +54,7 @@ export function PhotoViewer({ chatId, photos, startIndex, senderName, onClose }:
   senderName: (senderId: string) => string;
   onClose: () => void;
 }) {
+  useDismissKeyboard();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(startIndex);

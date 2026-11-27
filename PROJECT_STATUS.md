@@ -2,7 +2,7 @@
 
 > **Session အသစ်စတိုင်း ဒီဖိုင်ကို အရင်ဖတ်ပါ။** လက်ရှိအခြေအနေ၊ account/URL တွေ၊ build/update workflow တွေနဲ့ ကျန်တဲ့အလုပ်တွေ ဒီမှာ ရှိပါတယ်။
 > ပြီးသွားတဲ့ အလုပ်တွေရဲ့ အသေးစိတ် မှတ်တမ်း → [docs/history.md](docs/history.md)
-> Last updated: **2026-11-28** · App **Build 9** (uncommitted) (runtime `1.0.0`) · native builds `e041568`
+> Last updated: **2026-11-28** · App **Build 10** (uncommitted) (runtime `1.0.0`) · native builds `e041568`
 
 ---
 
@@ -168,6 +168,7 @@ admin dashboard · remote config · EAS Update with release notes + update notif
 - Typed routes: `'/chats' as Href` cast
 - Stream SDK top-level import → Expo Go crash → lazy `require()`
 - Gesture hook config ထဲ object spread မသုံး (worklets plugin bundle fail)
+- Overlay / screen အသစ်ပွင့်ရင် အောက်က TextInput က focus မလွှတ် → keyboard ကျန် → overlay မှာ `useDismissKeyboard`, input ရှိတဲ့ screen မှာ `useBlurOnLeave`
 - iOS က modal တစ်ခုပဲ တစ်ချိန်တည်း ပြ: native modal screen ပေါ်က RN Modal → picker/alert ပျောက်; toast ကို `FullWindowOverlay` နဲ့ပဲ modal အပေါ်ရောက်
 - `@/` alias = `src/` (root `assets/` ကို relative path နဲ့ `require`)
 - Notification / deep link က **version ဟောင်း code** ကို ရောက်တတ် — route အသစ်မသုံးဘဲ ရှိပြီးသား route + query param (`ichat://chats?update=1`)

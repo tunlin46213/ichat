@@ -8,6 +8,7 @@ import { CHANGELOG, CURRENT_BUILD, type ChangelogEntry } from '@/constants/chang
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { haptics } from '@/lib/haptics';
+import { useDismissKeyboard } from '@/hooks/use-dismiss-keyboard';
 
 const SEEN_KEY = 'ichat.whatsNewSeenBuild';
 
@@ -29,6 +30,7 @@ export function ReleaseNotesSheet({ eyebrow, heading, entries, primary, secondar
   secondary?: SheetButton;
   onClose: () => void;
 }) {
+  useDismissKeyboard();
   const theme = useTheme();
   const busy = !!primary.busy;
   return (

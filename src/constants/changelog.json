@@ -1,5 +1,21 @@
 [
   {
+    "build": 10,
+    "title": "Keyboard fixes",
+    "items": [
+      {
+        "icon": "keyboard",
+        "color": "#8E8E93",
+        "text": "The keyboard closes when a call starts or comes in, so the call buttons are never hidden."
+      },
+      {
+        "icon": "photo.on.rectangle",
+        "color": "#0A84FF",
+        "text": "Opening a photo, story, profile or menu while typing closes the keyboard too."
+      }
+    ]
+  },
+  {
     "build": 9,
     "title": "Storage includes Moments",
     "items": [

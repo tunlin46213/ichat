@@ -32,6 +32,7 @@ import { useNow } from '@/hooks/use-now';
 import { useUserProfile } from '@/hooks/use-user-profile';
 import { formatDuration } from '@/lib/chat';
 import { haptics } from '@/lib/haptics';
+import { useDismissKeyboard } from '@/hooks/use-dismiss-keyboard';
 
 const NO_AVATAR_BG = 'linear-gradient(160deg, #1B2D52 0%, #34184A 55%, #0D0716 100%)';
 
@@ -54,6 +55,8 @@ export function CallScreen({ myUid, onMinimize }: { myUid: string; onMinimize?: 
     useCallStartedAt,
   } = useCallStateHooks();
   const state = useCallCallingState();
+  // Again on every state change: ringing → connecting → in call.
+  useDismissKeyboard(true, state);
   const members = useCallMembers();
   const custom = useCallCustomData();
   const remote = useRemoteParticipants()[0];

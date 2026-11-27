@@ -50,6 +50,7 @@ import {
   type Moment,
   type MomentPhoto,
 } from '@/lib/moments';
+import { useDismissKeyboard } from '@/hooks/use-dismiss-keyboard';
 
 export function timeAgo(ms: number | null | undefined, now: number) {
   if (!ms) return 'now';
@@ -620,6 +621,7 @@ function Thumb({ photo, style }: { photo: MomentPhoto; style: object }) {
 
 /** Full-screen photos, swipe sideways; tap or "Done" to close. */
 function MomentPhotoViewer({ photos, start, onClose }: { photos: MomentPhoto[]; start: number; onClose: () => void }) {
+  useDismissKeyboard();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(start);

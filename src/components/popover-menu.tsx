@@ -4,6 +4,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Icon, type IconName } from '@/components/icon';
 import { useTheme } from '@/hooks/use-theme';
+import { useDismissKeyboard } from '@/hooks/use-dismiss-keyboard';
 
 export type PopoverItem = {
   label: string;
@@ -33,6 +34,7 @@ export function PopoverMenu({ anchor, title, items, onClose, onBack }: {
   /** shows "‹" next to the title (a sub-menu) */
   onBack?: () => void;
 }) {
+  useDismissKeyboard(anchor !== null);
   const theme = useTheme();
   const { width: W, height: H } = useWindowDimensions();
   if (!anchor) return null;

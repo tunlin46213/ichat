@@ -44,6 +44,7 @@ import type { ReplyRef } from '@/lib/chat';
 import { getDraft, setDraft as saveDraft } from '@/lib/drafts';
 import { haptics } from '@/lib/haptics';
 import { MAX_VOICE_MS } from '@/lib/media';
+import { useBlurOnLeave } from '@/hooks/use-dismiss-keyboard';
 
 const TYPING_SIGNAL_MS = 4000;
 const MIN_VOICE_MS = 800;
@@ -154,6 +155,7 @@ export function Composer({
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  useBlurOnLeave(inputRef);
   const lastSignal = useRef(0);
   const [draft, setDraftState] = useState(() =>
     editing || !draftKey ? initialText : initialText || getDraft(draftKey)

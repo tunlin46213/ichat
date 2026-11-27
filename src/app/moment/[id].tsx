@@ -43,6 +43,7 @@ import {
 import type { UserProfile } from '@/lib/chat';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { useBlurOnLeave } from '@/hooks/use-dismiss-keyboard';
 
 /** One moment with all its comments, and a field to add one. */
 export default function MomentScreen() {
@@ -62,6 +63,7 @@ export default function MomentScreen() {
   const [sending, setSending] = useState(false);
   const [replyTo, setReplyTo] = useState<CommentReplyTo | null>(null);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
+  useBlurOnLeave(input);
   const profiles = useUserProfiles([
     myUid,
     ...(moment ? [moment.authorId, ...Object.keys(moment.likes ?? {})] : []),

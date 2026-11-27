@@ -52,6 +52,7 @@ import {
   STORY_SECONDS,
   type Story,
 } from '@/lib/stories';
+import { useDismissKeyboard } from '@/hooks/use-dismiss-keyboard';
 
 const QUICK_REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '👏'];
 const MORE_EMOJIS = [
@@ -88,6 +89,7 @@ function confirmDelete(onConfirm: () => void, onCancel: () => void) {
  * in `queue` (comma-separated uids).
  */
 export default function StoryViewerScreen() {
+  useDismissKeyboard();
   const { uid: ownerId, queue } = useLocalSearchParams<{ uid: string; queue?: string }>();
   const { user, displayName } = useAuth();
   const myUid = user!.uid;

@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { useTheme } from '@/hooks/use-theme';
+import { useDismissKeyboard } from '@/hooks/use-dismiss-keyboard';
 
 /**
  * Runs `fn` once a just-closed RN <Modal> is gone. iOS refuses to present anything
@@ -27,6 +28,7 @@ export function ActionSheet({ visible, title, options, onClose }: {
   options: SheetOption[];
   onClose: () => void;
 }) {
+  useDismissKeyboard(visible);
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   if (!visible) return null;

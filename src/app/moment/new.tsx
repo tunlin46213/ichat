@@ -35,6 +35,7 @@ import {
   saveMomentDraft,
 } from '@/lib/moments';
 import { goBack } from '@/lib/nav';
+import { useBlurOnLeave } from '@/hooks/use-dismiss-keyboard';
 
 type Draft = PickedImage & { key: string };
 
@@ -58,6 +59,7 @@ export default function NewMomentScreen() {
   const [posting, setPosting] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
+  useBlurOnLeave(input);
   const [gridWidth, setGridWidth] = useState(0);
   const canPost = !posting && !preparing && (text.trim().length > 0 || photos.length > 0);
   const room = MAX_MOMENT_PHOTOS - photos.length;
