@@ -290,7 +290,7 @@ export default function SettingsScreen() {
         <ReleaseNotesSheet
           eyebrow={`YOU’RE ON BUILD ${CURRENT_BUILD}`}
           heading="What’s New"
-          entries={CHANGELOG.slice(0, 3)}
+          entries={CHANGELOG.slice(0, 1)}
           primary={{ label: 'Done', onPress: () => setWhatsNew(false) }}
           onClose={() => setWhatsNew(false)}
         />

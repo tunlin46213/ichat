@@ -1,5 +1,16 @@
 [
   {
+    "build": 8,
+    "title": "Focused release notes",
+    "items": [
+      {
+        "icon": "sparkles",
+        "color": "#AF52DE",
+        "text": "What’s New and the update card show only what changed in that version."
+      }
+    ]
+  },
+  {
     "build": 7,
     "title": "Calmer messages",
     "items": [

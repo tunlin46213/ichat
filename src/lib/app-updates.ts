@@ -30,7 +30,8 @@ export async function checkForNewBuild(): Promise<NewBuild | null> {
   // Still offered when the build number wasn't bumped (forgotten in changelog.json):
   // otherwise, with downloads only on request, the update could never reach anyone.
   const build = typeof extra?.build === 'number' && extra.build > CURRENT_BUILD ? extra.build : null;
-  return { build, notes: notesNewerThan(extra?.changelog) };
+  // Only the version being offered, not every build in between.
+  return { build, notes: notesNewerThan(extra?.changelog).slice(0, 1) };
 }
 
 /** Downloads the update and restarts iChat with it. */

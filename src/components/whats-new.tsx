@@ -14,8 +14,6 @@ const SEEN_KEY = 'ichat.whatsNewSeenBuild';
 // iOS shows one modal at a time: the update check waits while this card is up.
 let showing = false;
 export const isWhatsNewShowing = () => showing;
-/** At most this many builds at once (someone who skipped several updates). */
-const MAX_SHOWN = 3;
 
 export type SheetButton = { label: string; onPress: () => void; busy?: boolean };
 
@@ -108,7 +106,8 @@ export function WhatsNewHost({ newAccount = false }: { newAccount?: boolean }) {
       .then((raw) => {
         const seen = Number(raw) || 0;
         if (!active || seen >= CURRENT_BUILD) return;
-        const fresh = CHANGELOG.filter((e) => e.build > seen).slice(0, seen ? MAX_SHOWN : 1);
+        // Just the version now installed (even after skipping some builds).
+        const fresh = CHANGELOG.slice(0, 1);
         if (!fresh.length) return;
         showing = true;
         setEntries(fresh);
