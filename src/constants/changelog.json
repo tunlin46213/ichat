@@ -1,5 +1,26 @@
 [
   {
+    "build": 6,
+    "title": "Clearer updates",
+    "items": [
+      {
+        "icon": "checkmark.circle.fill",
+        "color": "#34C759",
+        "text": "Check for Updates tells you when you’re already on the latest build."
+      },
+      {
+        "icon": "arrow.clockwise",
+        "color": "#0A84FF",
+        "text": "An update that downloaded in the background shows Restart to Update."
+      },
+      {
+        "icon": "info.circle",
+        "color": "#8E8E93",
+        "text": "After Not Now, install any time from Settings › Check for Updates."
+      }
+    ]
+  },
+  {
     "build": 5,
     "title": "A new Settings",
     "items": [

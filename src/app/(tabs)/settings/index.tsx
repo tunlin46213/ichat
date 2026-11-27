@@ -109,7 +109,7 @@ export default function SettingsScreen() {
   const accentName = BUBBLE_COLORS.find((c) => c.id === bubble)?.name ?? 'Blue';
   const quietValue = quiet ? (quiet.on ? `${formatHour(quiet.start)}–${formatHour(quiet.end)}` : 'Off') : undefined;
   const updateValue =
-    update.state === 'checking' ? 'Checking…' : update.state === 'latest' ? 'Up to date' : undefined;
+    update.pending ? 'Ready' : update.state === 'checking' ? 'Checking…' : update.state === 'latest' ? 'Up to date' : `Build ${CURRENT_BUILD}`;
 
   const items: Item[] = [
     // Chats
@@ -146,7 +146,7 @@ export default function SettingsScreen() {
     // App
     { key: 'whatsnew', section: 'APP', icon: 'sparkles', iconBg: '#AF52DE', label: 'What’s New', value: `Build ${CURRENT_BUILD}`, keywords: 'changes release notes version', onPress: () => setWhatsNew(true) },
     ...(appUpdatesEnabled
-      ? [{ key: 'update', section: 'APP', icon: 'arrow.clockwise', iconBg: '#34C759', label: 'Check for Updates', value: updateValue, keywords: 'update version build install', onPress: () => update.check() } as Item]
+      ? [{ key: 'update', section: 'APP', icon: 'arrow.clockwise', iconBg: '#34C759', label: update.pending ? 'Restart to Update' : 'Check for Updates', value: updateValue, keywords: 'update version build install restart', onPress: update.pending ? update.restart : () => update.check() } as Item]
       : []),
     { key: 'terms', section: 'APP', icon: 'doc.text', iconBg: '#8E8E93', label: 'Terms of Use', keywords: 'about legal privacy policy', onPress: () => router.push('/terms') },
   ];

@@ -1,9 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Updates from 'expo-updates';
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { toast } from '@/components/toast';
 import { isWhatsNewShowing, ReleaseNotesSheet } from '@/components/whats-new';
+import { CURRENT_BUILD } from '@/constants/changelog';
 import { appUpdatesEnabled, checkForNewBuild, installUpdate, type NewBuild } from '@/lib/app-updates';
 import { haptics } from '@/lib/haptics';
 
@@ -25,6 +27,10 @@ export function requestUpdateCheck() {
  */
 export function useAppUpdate() {
   const [state, setState] = useState<'idle' | 'checking' | 'latest'>('idle');
+  // Builds from before Build 5 still download updates by themselves on launch: one may be
+  // waiting for a restart. Offer that restart instead of reporting "up to date".
+  const { isUpdatePending } = Updates.useUpdates();
+  const pending = appUpdatesEnabled && isUpdatePending;
   const [found, setFound] = useState<NewBuild | null>(null);
   const [installing, setInstalling] = useState(false);
 
@@ -35,6 +41,7 @@ export function useAppUpdate() {
       const next = await checkForNewBuild();
       if (!next) {
         setState('latest');
+        if (!quiet) toast.success(`You’re on Build ${CURRENT_BUILD}, the latest version.`, 'checkmark.circle.fill');
         return;
       }
       setState('idle');
@@ -53,6 +60,12 @@ export function useAppUpdate() {
   function later() {
     if (found?.build) AsyncStorage.setItem(DISMISSED_KEY, String(found.build)).catch(() => {});
     setFound(null);
+    toast.info('You can install it any time in Settings › Check for Updates.');
+  }
+
+  /** An update already downloaded in the background: restart into it. */
+  function restart() {
+    Updates.reloadAsync().catch(() => toast.error('Could not restart. Close iChat and open it again.'));
   }
 
   function install() {
@@ -74,7 +87,7 @@ export function useAppUpdate() {
     />
   ) : null;
 
-  return { state, check, sheet };
+  return { state, check, sheet, pending, restart };
 }
 
 /** Looks for an update when iChat opens and comes back to the front (at most hourly). */
