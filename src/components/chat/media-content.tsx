@@ -1,12 +1,13 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Image } from 'expo-image';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { toast } from '@/components/toast';
 import { useTheme } from '@/hooks/use-theme';
 import { haptics } from '@/lib/haptics';
+import { playNextVoice, registerVoice, voiceStarted } from '@/lib/voice-queue';
 import { loadMediaUri } from '@/lib/media';
 import {
   cachedTranscript,
@@ -116,7 +117,7 @@ function barHeights(waveform: number[] | undefined) {
 }
 
 /** Voice message: play/pause, waveform progress, time, and playback speed. */
-export function AudioContent({ chatId, mediaId, mime, durationMs, waveform, mine }: {
+export function AudioContent({ chatId, mediaId, mime, durationMs, waveform, mine, sentAt }: {
   chatId: string;
   mediaId: string;
   mime: string;
@@ -124,6 +125,8 @@ export function AudioContent({ chatId, mediaId, mime, durationMs, waveform, mine
   /** loudness per bar (0–1) saved when it was recorded */
   waveform?: number[];
   mine: boolean;
+  /** when it was sent (ms): orders the "play the next one" queue; omit to leave it out */
+  sentAt?: number;
 }) {
   const theme = useTheme();
   const { uri, failed } = useMediaUri(chatId, mediaId, mime);
@@ -134,22 +137,26 @@ export function AudioContent({ chatId, mediaId, mime, durationMs, waveform, mine
 
   // Once the voice note stops, let the silent switch mute app sounds again (the
   // new-message chime should stay quiet in silent mode, like a notification).
+  // When it ends, the next voice message in the chat plays; if there is none, let the
+  // silent switch mute app sounds again.
   const finished = status.didJustFinish;
   useEffect(() => {
-    if (finished) setAudioModeAsync({ playsInSilentMode: false }).catch(() => {});
-  }, [finished]);
+    if (!finished) return;
+    if (playNextVoice(mediaId)) haptics.light();
+    else setAudioModeAsync({ playsInSilentMode: false }).catch(() => {});
+  }, [finished, mediaId]);
   const total = status.duration || (durationMs ?? 0) / 1000;
   const progress = total > 0 ? Math.min(1, status.currentTime / total) : 0;
   const fg = mine ? '#fff' : theme.text;
   const dim = mine ? 'rgba(255,255,255,0.45)' : theme.textSecondary;
 
-  function toggle() {
-    if (!uri) return;
-    if (status.playing) {
-      player.pause();
-      setAudioModeAsync({ playsInSilentMode: false }).catch(() => {});
+  function start() {
+    if (!uri) {
+      // Still downloading: play as soon as it's here.
+      setPendingPlay(true);
       return;
     }
+    voiceStarted(mediaId);
     if (status.didJustFinish || progress >= 1) player.seekTo(0);
     // iOS mutes playback when the ring/silent switch is on unless we opt out. It was only
     // set after recording, so voice messages were silent on a fresh launch. This also
@@ -161,6 +168,42 @@ export function AudioContent({ chatId, mediaId, mime, durationMs, waveform, mine
         player.play();
       });
   }
+
+  function toggle() {
+    if (!uri) return;
+    if (status.playing) {
+      player.pause();
+      setAudioModeAsync({ playsInSilentMode: false }).catch(() => {});
+      return;
+    }
+    start();
+  }
+
+  const [pendingPlay, setPendingPlay] = useState(false);
+  const startRef = useRef(start);
+  useEffect(() => {
+    startRef.current = start;
+  });
+  useEffect(() => {
+    if (!pendingPlay || !uri) return;
+    setPendingPlay(false);
+    startRef.current();
+  }, [pendingPlay, uri]);
+
+  // Join the chat's playlist (one plays at a time; the next starts when one ends).
+  useEffect(() => {
+    if (sentAt === undefined) return;
+    return registerVoice(mediaId, {
+      chatId,
+      at: sentAt,
+      play: () => startRef.current(),
+      pause: () => {
+        try {
+          player.pause();
+        } catch {}
+      },
+    });
+  }, [mediaId, chatId, sentAt, player]);
 
   // ── Voice → text ──
   const [tx, setTx] = useState<{ lang: TranscribeLang; text: string | null } | null>(null);

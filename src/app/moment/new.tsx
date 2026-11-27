@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { router, Stack } from 'expo-router';
+import { router, Stack, type Href } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
@@ -146,26 +146,35 @@ export default function NewMomentScreen() {
     }
   }
 
+  /**
+   * Leaves right away: the post shows in the feed at once and finishes uploading in the
+   * background (big photos on a slow network can take a while, and waiting here used to
+   * leave people stuck on this screen). A copy is kept as a draft until the upload is
+   * confirmed, so a failed post isn't lost.
+   */
   async function share() {
     if (!canPost || !user) return;
     setPosting(true);
     input.current?.blur();
-    try {
-      await postMoment(user.uid, text, photos);
-      posted.current = true;
-      clearMomentDraft();
-      haptics.success();
-      toast.success('Moment shared', 'checkmark.circle.fill');
-      if (mounted.current) router.back();
-    } catch (err) {
-      const code = (err as { code?: string })?.code;
-      toast.error(
-        code === 'permission-denied'
-          ? 'Moments aren’t switched on yet. The admin needs to publish the latest database rules.'
-          : `Could not share it (${code ?? 'network'}). Check your connection and try again.`
-      );
-      if (mounted.current) setPosting(false);
-    }
+    posted.current = true;
+    await saveMomentDraft({ text, photos: photos.map(({ key: _key, ...p }) => p) }).catch(() => true);
+    const upload = postMoment(user.uid, text, photos);
+    haptics.success();
+    if (mounted.current) router.back();
+    upload.then(
+      () => {
+        clearMomentDraft();
+        toast.success('Moment shared', 'checkmark.circle.fill');
+      },
+      (err) => {
+        const code = (err as { code?: string })?.code;
+        toast.error(
+          code === 'permission-denied'
+            ? 'Moments aren’t switched on yet. The admin needs to publish the latest database rules.'
+            : `Could not share it (${code ?? 'network'}). It’s saved as a draft — try again.`
+        );
+      }
+    );
   }
 
   const left = MAX_MOMENT_TEXT - text.length;
@@ -185,10 +194,8 @@ export default function NewMomentScreen() {
           title: 'New Moment',
           headerShadowVisible: false,
           headerStyle: { backgroundColor: theme.background },
-          // Leaving mid-post would make the post's own router.back() pop one screen too many.
-          gestureEnabled: !posting,
           headerLeft: () => (
-            <Pressable onPress={() => router.back()} disabled={posting} hitSlop={10} accessibilityRole="button">
+            <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button">
               <Text style={[styles.cancel, { color: posting ? theme.textSecondary : theme.text }]}>Cancel</Text>
             </Pressable>
           ),

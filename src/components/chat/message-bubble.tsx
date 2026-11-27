@@ -356,6 +356,7 @@ export function MessageBubble({
                     durationMs={message.durationMs}
                     waveform={message.waveform}
                     mine={mine}
+                    sentAt={message.createdAt?.toMillis()}
                   />
                 ) : type === 'call' ? (
                   <CallContent message={message} mine={mine} onCallBack={onCallBack} />
