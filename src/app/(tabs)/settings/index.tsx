@@ -33,6 +33,7 @@ import { haptics } from '@/lib/haptics';
 import { mediaErrorMessage, pickImage, updateAvatar } from '@/lib/media';
 import { enableWebPush, getWebPushState, type WebPushState } from '@/lib/push';
 import { buildLabel } from '@/lib/runtime';
+import { appUpdatesEnabled, downloadLatestUpdate, restartWithUpdate, updateLabel } from '@/lib/app-updates';
 import { useIsAdmin } from '@/lib/admin';
 import { openBatterySettings } from '@/components/banners';
 
@@ -143,6 +144,29 @@ export default function SettingsScreen() {
         updateName(clean).then(() => haptics.success(), showError);
       },
     });
+  }
+
+  const [updateState, setUpdateState] = useState<'idle' | 'checking' | 'latest' | 'ready'>('idle');
+  function checkUpdates() {
+    if (updateState === 'checking') return;
+    if (updateState === 'ready') {
+      restartWithUpdate().catch(() => toast.error('Could not restart. Close iChat and open it again.'));
+      return;
+    }
+    setUpdateState('checking');
+    downloadLatestUpdate().then(
+      (result) => {
+        setUpdateState(result);
+        if (result === 'ready') {
+          haptics.success();
+          toast.success('Update downloaded. Tap Restart to use it.', 'arrow.down.circle.fill');
+        }
+      },
+      () => {
+        setUpdateState('idle');
+        toast.error('Could not check for updates. Check your connection.');
+      }
+    );
   }
 
   function confirmLogout() {
@@ -355,6 +379,26 @@ export default function SettingsScreen() {
         />
       </Section>
 
+      {appUpdatesEnabled ? (
+        <Section title="APP" footer="Updates download by themselves when iChat opens and apply the next time it starts.">
+          <Row
+            icon="arrow.clockwise"
+            iconBg="#34C759"
+            label={updateState === 'ready' ? 'Restart to Update' : 'Check for Updates'}
+            value={
+              updateState === 'checking'
+                ? 'Checking…'
+                : updateState === 'latest'
+                  ? 'Up to date'
+                  : updateState === 'ready'
+                    ? 'Ready'
+                    : undefined
+            }
+            onPress={checkUpdates}
+          />
+        </Section>
+      ) : null}
+
       <Section title="ACCOUNT">
         <Row
           icon="rectangle.portrait.and.arrow.right"
@@ -374,6 +418,7 @@ export default function SettingsScreen() {
       <Text style={[styles.footer, { color: theme.textSecondary }]}>
         iChat {Constants.expoConfig?.version ?? ''}
         {buildLabel() ? ` (${buildLabel()})` : ''}
+        {updateLabel() ? `\n${updateLabel()}` : ''}
       </Text>
 
       <ActionSheet

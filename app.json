@@ -114,11 +114,26 @@
     "extra": {
       "pushWorkerUrl": "https://ichat-push.ichat-push-worker.workers.dev",
       "webPushVapidKey": "",
-      "streamApiKey": "uc5wwkmp728q"
+      "streamApiKey": "uc5wwkmp728q",
+      "eas": {
+        "projectId": "95256ccb-3d53-412f-a563-b3aaef1f2aa6"
+      }
     },
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "tunlin4621",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/95256ccb-3d53-412f-a563-b3aaef1f2aa6",
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      },
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

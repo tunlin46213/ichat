@@ -71,6 +71,16 @@
 - Workflow က `SIDELOAD=1` သုံးတယ် → [app.config.js](app.config.js) က `expo-notifications` plugin နဲ့ push entitlement ကို ဖယ်တယ် (free Apple ID sign လုပ်နိုင်အောင်)
 - iPhone ကနေ တိုက်ရိုက် install / refresh ချင်ရင် **SideStore** (docs.sidestore.io) — ပထမဆုံး PC တစ်ခါ လို
 
+### Online update (EAS Update) — JS ပြောင်းရင် build မလို (2026-11-27 ကစ)
+- Expo account **tunlin4621**, project `@tunlin4621/ichat` (ID `95256ccb-3d53-412f-a563-b3aaef1f2aa6`), channel/branch **`production`**
+- `app.json`: `runtimeVersion {policy: appVersion}` (= `version` "1.0.0"), `updates.url`, `requestHeaders.expo-channel-name: production` (EAS Build မသုံးလို့ channel ကို ဒီမှာ), `checkAutomatically ON_LOAD`, `fallbackToCacheTimeout 0` → app ဖွင့်ရင် နောက်ကွယ်မှာ download, **နောက်တစ်ခါဖွင့်** မှ အသစ်
+- ပို့နည်း: `npx eas-cli update --channel production --environment production --message "..."` (iOS + Android တစ်ခါတည်း)
+- **Native ပြောင်းရင်** (package native အသစ်, permission, icon, plugin): `app.json` `version` ကို bump (1.0.0 → 1.1.0) + iOS/Android build အသစ် — update က runtime ကိုက်တဲ့ build ကိုပဲ ရောက်
+- Settings → APP → "Check for Updates" (download → "Restart to Update"); footer မှာ "update 27 Nov 14:05"
+- update ရောက်ရင် `extra.buildTime/buildSha` က update ရဲ့ commit ဖြစ်သွား; `minBuildTime` banner က update မရနိုင်တဲ့ native build ဟောင်းကိုပဲ ဖမ်းမိ — မှန်တယ်
+- EAS Build ("Create build") မသုံး — build က GitHub Actions ပဲ
+- ⚠️ `pkill -f "expo start ..."` ကို တခြား command နဲ့ ပေါင်း run ရင် shell ကိုယ်တိုင် သေ (pattern ကိုက်) — သီးခြား run
+
 ### Cloudflare Worker
 ```
 cd E:\Depolyment\ios\ichat\worker
@@ -226,6 +236,7 @@ Rules အဓိကချက်: chat members ပဲ ဖတ်/ရေး; block �
 - [x] **Profile redesign (2026-11-21, uncommitted):** `user/[id]` — cover ကို absolute (header နောက်ကွယ်) + avatar ကို `headerHeight + 18` အောက်ချ (header နဲ့ မထပ်), "(You)" / "This is how others see you"; **stats card** Moments · Photos · Voice (နှိပ် = tab ပြောင်း); actions = accent **Message** pill (ကိုယ့်ဆို Edit Profile) + Call / Video / ••• အဝိုင်း; ••• popover = Search in Chat / Mute / Block / Report (PRIVACY card ဖြုတ်; blocked ဆို "You blocked X · Unblock" notice); content = `SharedMediaSection` controlled tabs **Moments | Photos | Voice | Links** (chat မရှိရင် Moments ပဲ, default = moments ရှိရင် Moments), compact empty state; `UserMomentsGrid({moments})`
 - [x] **Profile polish + Bio (2026-11-21, uncommitted; rules publish လို):** cover အောက်ခြေ seam (aurora နဲ့ မပျော်) → profile မှာ aurora ဖြုတ်, cover `headerHeight + 260` + ၄ ဆင့် fade → page bg; avatar နှိပ် → အဝိုင်းကြီး 280 modal; **bio** `users/{uid}.bio` ≤100 (Settings → PROFILE → Bio prompt, ဗလာ = deleteField; profile မှာ နာမည်အောက် ၃ ကြောင်း, ကိုယ့်ဆို "+ Add a bio"); rules users create/update `bio` string ≤100 (emulator: set OK, 101 ငြင်း, clear OK, heartbeat OK); moments tiles radius 10 / gap 4
 - [x] **Double-check (moments/profile/share, 2026-11-21):** (1) shared-moment message ကို forward ရင် card ပျောက် → `forward.ts` က `moment` ပါ ပို့; (2) profile tab က moments load မပြီးခင် Photos → Moments ခုန် → load နေတုန်း Moments + spinner; (3) Message ခလုတ် `dismissTo` က chat ကို modal ပေါ်ထပ်/ထပ်နေနိုင် → root stack state စစ်: ယခင် route ဒီ chat ဆို back, မဟုတ်ရင် sheet ပိတ်ပြီး push; (4) draft — saved draft မဖတ်ရသေးခင် ပိတ် (dev StrictMode remount ပါ) ရင် ဗလာနဲ့ ဖျက်မိ → `loaded` guard; (5) ဖျက်ပြီးသား moment link (chat card / alert) → "no longer available" toast (ကိုယ်ဖျက်တာဆို မပြ, `wasDeletedHere`). tsc / lint / export / expo-doctor 20/20
+- [ ] **EAS Update setup (2026-11-27, uncommitted; build အသစ်တစ်ခါ လို):** `expo-updates` ~58.0.23, `eas init` (owner tunlin4621), channel `production` ဖန်တီးပြီး, `src/lib/app-updates.ts` + Settings APP row; `npx expo install --fix` → expo 58.1.0 + patch ၉ ခု (doctor 20/20, npm ci OK); prebuild စစ်ပြီး — iOS sideload `Expo.plist` / Android manifest မှာ URL + channel + runtime 1.0.0 ပါ. **ကျန်:** push → iOS/Android build အသစ် install → test update ပို့ပြီး ဖုန်းမှာ ရောက်လား စစ်
 - [x] **Android build fix (2026-11-20):** Actions `Manifest merger failed` — `com.google.firebase.messaging.default_notification_color` ကို expo-notifications (app) `@color/notification_icon_color` နဲ့ RNFB messaging (lib) `@color/white` နှစ်ခုလုံး သတ်မှတ် → `plugins/with-firebase-manifest-fix.js` (`tools:replace="android:resource"`), `app.config.js` plugins စာရင်း **ရှေ့ဆုံး** (manifest mods က နောက်ဆုံးထည့်တာ အရင် run လို့). Library manifest အားလုံးကို app manifest နဲ့ meta-data / application attribute တိုက်စစ် — ကျန် conflict မရှိ
 - [ ] **Build #4 (`d544879`)** — UI v3 / stories / enterprise / aurora / smart pass အားလုံးပါ; `expo-blur` native module အသစ်ကြောင့် build အသစ်လို → Actions Run workflow → Impactor နဲ့ ဖုန်း ၂ လုံး install
 - [ ] **Build #3 (`adf0b48`)** — Actions မှာ Run workflow → Impactor နဲ့ ဖုန်း ၂ လုံး install → call / header / keyboard / hold-to-record / photo viewer / location စမ်းရန်
