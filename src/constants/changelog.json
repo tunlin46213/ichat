@@ -1,5 +1,16 @@
 [
   {
+    "build": 9,
+    "title": "Storage includes Moments",
+    "items": [
+      {
+        "icon": "internaldrive.fill",
+        "color": "#5856D6",
+        "text": "Settings › Storage now counts the photos in your Moments too."
+      }
+    ]
+  },
+  {
     "build": 8,
     "title": "Focused release notes",
     "items": [

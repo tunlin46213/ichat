@@ -39,7 +39,8 @@ export const MAX_MOMENT_PHOTOS = 9;
 export const MAX_MOMENT_TEXT = 1000;
 export const MAX_COMMENT_TEXT = 500;
 
-export type MomentPhoto = { id: string; width: number; height: number; thumb?: string };
+/** `size`: bytes of the stored JPEG (posts from Build 9 on; older ones are estimated). */
+export type MomentPhoto = { id: string; width: number; height: number; thumb?: string; size?: number };
 
 export type Moment = {
   id: string;
@@ -73,7 +74,13 @@ export async function postMoment(uid: string, text: string, photos: PickedImage[
   const stored: MomentPhoto[] = photos.slice(0, MAX_MOMENT_PHOTOS).map((p) => {
     const media = doc(collection(db, 'momentMedia'));
     batch.set(media, { ownerId: uid, data: p.base64, mime: 'image/jpeg' });
-    return { id: media.id, width: p.width, height: p.height, ...(p.thumb ? { thumb: p.thumb } : {}) };
+    return {
+      id: media.id,
+      width: p.width,
+      height: p.height,
+      size: Math.round((p.base64.length * 3) / 4),
+      ...(p.thumb ? { thumb: p.thumb } : {}),
+    };
   });
   batch.set(ref, {
     authorId: uid,

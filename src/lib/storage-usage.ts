@@ -141,3 +141,22 @@ export function useStorageTotal(chatIds: string[]) {
   }, [key]);
   return total;
 }
+
+// ── My moments' photos ──
+
+/** A 1080 px moment photo, for posts saved before sizes were recorded. */
+const OLD_MOMENT_PHOTO_BYTES = 180 * 1024;
+
+/** Photos in my moments and roughly how much they take (from the moment docs, no extra reads). */
+export function momentsUsage(moments: { photos?: { size?: number }[]; text?: string }[] | null) {
+  let photos = 0;
+  let bytes = 0;
+  for (const m of moments ?? []) {
+    bytes += MESSAGE_BYTES;
+    for (const p of m.photos ?? []) {
+      photos++;
+      bytes += p.size ?? OLD_MOMENT_PHOTO_BYTES;
+    }
+  }
+  return { posts: moments?.length ?? 0, photos, bytes };
+}

@@ -31,7 +31,8 @@ import { enableWebPush, getWebPushState, type WebPushState } from '@/lib/push';
 import { formatHour, useQuietHours } from '@/lib/quiet-hours';
 import { buildLabel } from '@/lib/runtime';
 import { useStarred } from '@/lib/starred';
-import { formatBytes, FREE_STORAGE_BYTES, useStorageTotal } from '@/lib/storage-usage';
+import { formatBytes, FREE_STORAGE_BYTES, momentsUsage, useStorageTotal } from '@/lib/storage-usage';
+import { useUserMoments } from '@/lib/moments';
 
 const appIcon = require('../../../../assets/images/icon.png');
 
@@ -61,7 +62,10 @@ export default function SettingsScreen() {
   const { bubble, colorMode } = useAppearance();
   const starred = useStarred(uid);
   const quiet = useQuietHours(uid);
-  const storage = useStorageTotal((chats ?? []).map((c) => c.id));
+  const chatStorage = useStorageTotal((chats ?? []).map((c) => c.id));
+  const myMoments = useUserMoments(uid);
+  // Chats (counted once per session) + my moments' photos (from the moment docs).
+  const storage = chatStorage === null ? null : chatStorage + momentsUsage(myMoments).bytes;
   const update = useAppUpdate();
   const [whatsNew, setWhatsNew] = useState(false);
   const [search, setSearch] = useState('');

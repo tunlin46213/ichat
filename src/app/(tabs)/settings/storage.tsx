@@ -12,7 +12,10 @@ import { otherMemberId } from '@/lib/chat';
 import { confirmDestructive } from '@/lib/confirm';
 import { haptics } from '@/lib/haptics';
 import { useStarred } from '@/lib/starred';
-import { chatUsage, clearOldMedia, formatBytes, FREE_STORAGE_BYTES, type ChatUsage } from '@/lib/storage-usage';
+import { chatUsage, clearOldMedia, formatBytes, FREE_STORAGE_BYTES, momentsUsage, type ChatUsage } from '@/lib/storage-usage';
+import { useUserMoments } from '@/lib/moments';
+import { openProfile } from '@/components/moments/moment-card';
+import { Icon } from '@/components/icon';
 
 const AGES = [
   { label: 'Older than 1 month', days: 30 },
@@ -37,6 +40,7 @@ export default function StorageScreen() {
   const others = (chats ?? []).map((c) => otherMemberId(c, myUid));
   const profiles = useUserProfiles(others);
   const chatIds = (chats ?? []).map((c) => c.id).join(',');
+  const mine = momentsUsage(useUserMoments(myUid));
 
   useEffect(() => {
     if (!chatIds) return;
@@ -52,7 +56,7 @@ export default function StorageScreen() {
 
   // No chats yet: nothing to add up (the effect never runs).
   const usage = chats && chats.length === 0 ? {} : loaded;
-  const total = usage ? Object.values(usage).reduce((n, u) => n + u.bytes, 0) : 0;
+  const total = usage ? Object.values(usage).reduce((n, u) => n + u.bytes, 0) + mine.bytes : 0;
   const share = Math.min(1, total / FREE_STORAGE_BYTES);
   const barColor = share > 0.8 ? '#FF3B30' : share > 0.5 ? '#FF9500' : theme.accent;
 
@@ -99,7 +103,7 @@ export default function StorageScreen() {
           <>
             <Text style={[styles.big, { color: theme.text }]}>≈ {formatBytes(total)}</Text>
             <Text style={[styles.sub, { color: theme.textSecondary }]}>
-              used by your chats, of the 1 GB free storage for all of iChat
+              used by your chats and moments, of the 1 GB free storage for all of iChat
             </Text>
             <View style={[styles.track, { backgroundColor: theme.backgroundElement }]}>
               <View style={[styles.fill, { width: `${Math.max(2, share * 100)}%`, backgroundColor: barColor }]} />
@@ -138,6 +142,26 @@ export default function StorageScreen() {
         })}
       </View>
 
+      <Text style={[styles.header, { color: theme.textSecondary }]}>MY MOMENTS</Text>
+      <Pressable
+        onPress={() => openProfile(myUid)}
+        accessibilityRole="button"
+        style={({ pressed }) => [card, styles.row, pressed && { backgroundColor: theme.backgroundSelected }]}>
+        <View style={[styles.momentIcon, { backgroundColor: '#FF375F' }]}>
+          <Icon name="photo.stack.fill" size={17} color="#fff" fallback="" />
+        </View>
+        <View style={styles.flex}>
+          <Text style={[styles.name, { color: theme.text }]}>Moments</Text>
+          <Text style={[styles.sub, { color: theme.textSecondary }]}>
+            {mine.photos} photos in {mine.posts} {mine.posts === 1 ? 'post' : 'posts'}
+          </Text>
+        </View>
+        <Text style={[styles.size, { color: theme.text }]}>{formatBytes(mine.bytes)}</Text>
+      </Pressable>
+      <Text style={[styles.footer, { color: theme.textSecondary }]}>
+        A moment’s photos are freed when you delete the moment (open it, then ••• › Delete).
+      </Text>
+
       <Text style={[styles.header, { color: theme.textSecondary }]}>CLEAR OLD PHOTOS & VOICE</Text>
       <View style={card}>
         {AGES.map((a, i) => (
@@ -170,6 +194,7 @@ export default function StorageScreen() {
 }
 
 const styles = StyleSheet.create({
+  momentIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },
   content: { padding: Spacing.three, gap: Spacing.two, paddingBottom: Spacing.six },
   card: { borderRadius: Radius.lg, overflow: 'hidden' },
