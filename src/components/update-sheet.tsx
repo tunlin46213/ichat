@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { toast } from '@/components/toast';
-import { ReleaseNotesSheet } from '@/components/whats-new';
+import { isWhatsNewShowing, ReleaseNotesSheet } from '@/components/whats-new';
 import { appUpdatesEnabled, checkForNewBuild, installUpdate, type NewBuild } from '@/lib/app-updates';
 import { haptics } from '@/lib/haptics';
 
@@ -79,13 +79,18 @@ export function UpdateNotifier() {
   useEffect(() => {
     if (!appUpdatesEnabled) return;
     const run = () => {
-      if (Date.now() - last.current < 60 * 60_000) return;
+      // Not over the What's New card (one modal at a time); the next foreground retries.
+      if (isWhatsNewShowing() || Date.now() - last.current < 60 * 60_000) return;
       last.current = Date.now();
       checkRef.current({ quiet: true });
     };
-    run();
+    // A moment after launch, once the What's New card (if any) has decided to show.
+    const first = setTimeout(run, 4000);
     const sub = AppState.addEventListener('change', (s) => s === 'active' && run());
-    return () => sub.remove();
+    return () => {
+      clearTimeout(first);
+      sub.remove();
+    };
   }, []);
   return sheet;
 }

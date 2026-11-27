@@ -27,9 +27,9 @@ export async function checkForNewBuild(): Promise<NewBuild | null> {
   if (!check.isAvailable) return null;
   const extra = (check.manifest as { extra?: { expoClient?: { extra?: { build?: unknown; changelog?: unknown } } } })
     .extra?.expoClient?.extra;
-  const build = typeof extra?.build === 'number' ? extra.build : null;
-  // Same build number as this one: an update with nothing new to tell (e.g. republished).
-  if (build !== null && build <= CURRENT_BUILD) return null;
+  // Still offered when the build number wasn't bumped (forgotten in changelog.json):
+  // otherwise, with downloads only on request, the update could never reach anyone.
+  const build = typeof extra?.build === 'number' && extra.build > CURRENT_BUILD ? extra.build : null;
   return { build, notes: notesNewerThan(extra?.changelog) };
 }
 

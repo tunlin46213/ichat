@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { router, Stack } from 'expo-router';
+import { Stack, type Href } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
@@ -34,6 +34,7 @@ import {
   postMoment,
   saveMomentDraft,
 } from '@/lib/moments';
+import { goBack } from '@/lib/nav';
 
 type Draft = PickedImage & { key: string };
 
@@ -160,7 +161,7 @@ export default function NewMomentScreen() {
     await saveMomentDraft({ text, photos: photos.map(({ key: _key, ...p }) => p) }).catch(() => true);
     const upload = postMoment(user.uid, text, photos);
     haptics.success();
-    if (mounted.current) router.back();
+    if (mounted.current) goBack('/moments' as Href);
     upload.then(
       () => {
         clearMomentDraft();
@@ -195,7 +196,7 @@ export default function NewMomentScreen() {
           headerShadowVisible: false,
           headerStyle: { backgroundColor: theme.background },
           headerLeft: () => (
-            <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button">
+            <Pressable onPress={() => goBack('/moments' as Href)} hitSlop={10} accessibilityRole="button">
               <Text style={[styles.cancel, { color: posting ? theme.textSecondary : theme.text }]}>Cancel</Text>
             </Pressable>
           ),

@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -29,6 +29,7 @@ import {
   takeStoryDraft,
   type StoryBackgroundId,
 } from '@/lib/stories';
+import { goBack } from '@/lib/nav';
 
 function showAlert(title: string, message: string) {
   if (Platform.OS === 'web') window.alert(`${title}\n\n${message}`);
@@ -49,7 +50,7 @@ export default function NewStoryScreen() {
 
   function close() {
     setStoryDraft(null);
-    router.back();
+    goBack();
   }
 
   async function share() {

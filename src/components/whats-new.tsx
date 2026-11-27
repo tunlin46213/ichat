@@ -10,6 +10,10 @@ import { useTheme } from '@/hooks/use-theme';
 import { haptics } from '@/lib/haptics';
 
 const SEEN_KEY = 'ichat.whatsNewSeenBuild';
+
+// iOS shows one modal at a time: the update check waits while this card is up.
+let showing = false;
+export const isWhatsNewShowing = () => showing;
 /** At most this many builds at once (someone who skipped several updates). */
 const MAX_SHOWN = 3;
 
@@ -92,27 +96,34 @@ export function ReleaseNotesSheet({ eyebrow, heading, entries, primary, secondar
 }
 
 /** After an update is installed: shows the builds not seen yet, once. Signed-in only. */
-export function WhatsNewHost() {
+export function WhatsNewHost({ newAccount = false }: { newAccount?: boolean }) {
   const [entries, setEntries] = useState<ChangelogEntry[] | null>(null);
   useEffect(() => {
+    if (newAccount) {
+      AsyncStorage.setItem(SEEN_KEY, String(CURRENT_BUILD)).catch(() => {});
+      return;
+    }
     let active = true;
     AsyncStorage.getItem(SEEN_KEY)
       .then((raw) => {
         const seen = Number(raw) || 0;
         if (!active || seen >= CURRENT_BUILD) return;
         const fresh = CHANGELOG.filter((e) => e.build > seen).slice(0, seen ? MAX_SHOWN : 1);
-        if (fresh.length) setEntries(fresh);
+        if (!fresh.length) return;
+        showing = true;
+        setEntries(fresh);
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, []);
+  }, [newAccount]);
 
   if (!entries) return null;
   const close = () => {
     haptics.light();
     AsyncStorage.setItem(SEEN_KEY, String(CURRENT_BUILD)).catch(() => {});
+    showing = false;
     setEntries(null);
   };
   return (

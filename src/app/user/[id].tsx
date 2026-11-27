@@ -30,6 +30,7 @@ import { haptics } from '@/lib/haptics';
 import { REPORT_REASONS, submitReport, type ReportReason } from '@/lib/moderation';
 import { useUserMoments } from '@/lib/moments';
 import { callsUnavailableReason } from '@/lib/runtime';
+import { goBack } from '@/lib/nav';
 
 function showAlert(title: string, message: string) {
   if (Platform.OS === 'web') window.alert(`${title}\n\n${message}`);
@@ -106,7 +107,7 @@ function UserScreen() {
     haptics.light();
     const state = navigation.getState();
     const previous = state?.routes[(state.index ?? 0) - 1] as { name?: string; params?: { id?: string } } | undefined;
-    router.back();
+    goBack();
     if (previous?.name === 'chat/[id]' && previous.params?.id === chatId) return;
     afterModalClose(() =>
       router.push({ pathname: '/chat/[id]', params: { id: chatId, otherId: params.id, name } })
@@ -115,7 +116,7 @@ function UserScreen() {
 
   function search() {
     if (!chatId) return;
-    router.back();
+    goBack();
     afterModalClose(() => requestChatSearch(chatId));
   }
 
@@ -217,7 +218,7 @@ function UserScreen() {
           headerShadowVisible: false,
         }}
       />
-      <HeaderAction placement="right" label="Done" bold onPress={() => router.back()} />
+      <HeaderAction placement="right" label="Done" bold onPress={() => goBack()} />
 
       {/* Cover: their photo, heavily blurred, melting into the page (or their colors). */}
       <View style={[styles.cover, { height: headerHeight + 260 }]}>
@@ -274,7 +275,7 @@ function UserScreen() {
         ) : isMe ? (
           <Pressable
             onPress={() => {
-              router.back();
+              goBack();
               afterModalClose(() => router.navigate('/settings' as Href));
             }}
             accessibilityRole="button">
@@ -308,7 +309,7 @@ function UserScreen() {
               fallback="✎"
               label="Edit Profile"
               onPress={() => {
-                router.back();
+                goBack();
                 afterModalClose(() => router.navigate('/settings' as Href));
               }}
             />

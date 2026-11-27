@@ -46,7 +46,9 @@ const ready = AsyncStorage.getItem(STORE_KEY)
     listeners.forEach((l) => l());
   })
   .catch(() => {
+    // Unreadable saved copy: start empty, but still tell the screens we're ready.
     loaded = true;
+    listeners.forEach((l) => l());
   });
 
 function update(id: string, patch: Partial<OutboxItem> | null) {

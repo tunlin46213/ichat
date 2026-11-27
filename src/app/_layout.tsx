@@ -152,13 +152,14 @@ function RootNavigator() {
 
 /** New-message banner, shown above every screen while signed in. */
 function SignedInOverlays() {
-  const { user, initializing } = useAuth();
+  const { user, initializing, needsOnboarding } = useAuth();
   if (initializing || !user) return null;
   return (
     <>
       <InAppBanner />
-      <WhatsNewHost />
-      <UpdateNotifier />
+      {/* Someone who just signed up starts on this build: nothing is "new" to them. */}
+      <WhatsNewHost newAccount={needsOnboarding} />
+      {needsOnboarding ? null : <UpdateNotifier />}
     </>
   );
 }

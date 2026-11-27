@@ -26,6 +26,7 @@ import { chatIdFor, type Message, type UserProfile } from '@/lib/chat';
 import { db } from '@/lib/firebase';
 import { forwardMessage } from '@/lib/forward';
 import { shareMomentToChat } from '@/lib/moments';
+import { goBack } from '@/lib/nav';
 
 /**
  * New-chat picker. With `forwardChatId` + `forwardMessageId` it becomes "Forward to…":
@@ -113,7 +114,7 @@ export default function UsersScreen() {
   return (
     <>
       <Stack.Screen options={{ title: sharing ? 'Send to…' : forwarding ? 'Forward to…' : 'New Chat' }} />
-      <HeaderAction placement="left" label="Cancel" onPress={() => router.back()} />
+      <HeaderAction placement="left" label="Cancel" onPress={() => goBack()} />
       <Stack.SearchBar
         placeholder="Search people"
         hideWhenScrolling={false}

@@ -1,32 +1,106 @@
 [
   {
+    "build": 4,
+    "title": "Reliability fixes",
+    "items": [
+      {
+        "icon": "arrow.down.circle.fill",
+        "color": "#34C759",
+        "text": "Updates are always offered, even small ones."
+      },
+      {
+        "icon": "sparkles",
+        "color": "#AF52DE",
+        "text": "The update card waits until What’s New is closed."
+      },
+      {
+        "icon": "person.crop.circle",
+        "color": "#5E5CE6",
+        "text": "New accounts are no longer interrupted during setup."
+      },
+      {
+        "icon": "arrow.clockwise",
+        "color": "#0A84FF",
+        "text": "Unsent messages recover more reliably after a restart."
+      }
+    ]
+  },
+  {
     "build": 3,
     "title": "Smoother posting & voice messages",
     "items": [
-      { "icon": "bolt.fill", "color": "#FF9F0A", "text": "Posting a moment closes right away and finishes uploading in the background." },
-      { "icon": "doc.text", "color": "#8E8E93", "text": "If a post fails, it is kept as a draft so nothing is lost." },
-      { "icon": "play.fill", "color": "#30B0C7", "text": "Voice messages play one after another, like a playlist." },
-      { "icon": "pause.fill", "color": "#5E5CE6", "text": "Starting a voice message pauses the one that was playing." },
-      { "icon": "sparkles", "color": "#AF52DE", "text": "See what is new before you install an update." }
+      {
+        "icon": "bolt.fill",
+        "color": "#FF9F0A",
+        "text": "Posting a moment closes right away and finishes uploading in the background."
+      },
+      {
+        "icon": "doc.text",
+        "color": "#8E8E93",
+        "text": "If a post fails, it is kept as a draft so nothing is lost."
+      },
+      {
+        "icon": "play.fill",
+        "color": "#30B0C7",
+        "text": "Voice messages play one after another, like a playlist."
+      },
+      {
+        "icon": "pause.fill",
+        "color": "#5E5CE6",
+        "text": "Starting a voice message pauses the one that was playing."
+      },
+      {
+        "icon": "sparkles",
+        "color": "#AF52DE",
+        "text": "See what is new before you install an update."
+      }
     ]
   },
   {
     "build": 2,
     "title": "Updates over the air",
     "items": [
-      { "icon": "arrow.down.circle.fill", "color": "#34C759", "text": "iChat updates without reinstalling the app." },
-      { "icon": "arrow.clockwise", "color": "#0A84FF", "text": "Settings › App › Check for Updates to get the newest build." }
+      {
+        "icon": "arrow.down.circle.fill",
+        "color": "#34C759",
+        "text": "iChat updates without reinstalling the app."
+      },
+      {
+        "icon": "arrow.clockwise",
+        "color": "#0A84FF",
+        "text": "Settings › App › Check for Updates to get the newest build."
+      }
     ]
   },
   {
     "build": 1,
     "title": "Moments & profiles",
     "items": [
-      { "icon": "photo.stack.fill", "color": "#FF375F", "text": "New Moments design: photo layouts, double-tap to like, comment previews." },
-      { "icon": "paperplane.fill", "color": "#0A84FF", "text": "Share a moment into a chat." },
-      { "icon": "bubble.left.fill", "color": "#34C759", "text": "Reply to comments, like them and @mention friends." },
-      { "icon": "person.crop.circle", "color": "#5E5CE6", "text": "New profiles with Moments, Photos, Voice and a short bio." },
-      { "icon": "pin.fill", "color": "#FF9F0A", "text": "Drafts, On this day memories and filters in Moments." }
+      {
+        "icon": "photo.stack.fill",
+        "color": "#FF375F",
+        "text": "New Moments design: photo layouts, double-tap to like, comment previews."
+      },
+      {
+        "icon": "paperplane.fill",
+        "color": "#0A84FF",
+        "text": "Share a moment into a chat."
+      },
+      {
+        "icon": "bubble.left.fill",
+        "color": "#34C759",
+        "text": "Reply to comments, like them and @mention friends."
+      },
+      {
+        "icon": "person.crop.circle",
+        "color": "#5E5CE6",
+        "text": "New profiles with Moments, Photos, Voice and a short bio."
+      },
+      {
+        "icon": "pin.fill",
+        "color": "#FF9F0A",
+        "text": "Drafts, On this day memories and filters in Moments."
+      }
     ]
   }
 ]
