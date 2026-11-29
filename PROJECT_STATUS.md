@@ -75,6 +75,7 @@
 - Workflow ဖိုင်: Windows စက်က git credential နဲ့ push ရ (2026-11-29 `34b5c7f` Node 24 actions); Actions dispatch ကိုတော့ Claude မလုပ်နိုင် (user က Run workflow နှိပ်)
 
 ### Cloudflare Worker
+**Worker deploy ကို Claude ကိုယ်တိုင် လုပ်ခွင့်ရှိ** (user 2026-11-29) — worker ပြောင်းပြီး push ရင် `wrangler whoami` (layoungaway41) စစ် → deploy။ `eas update` / rules publish ကတော့ user ပဲ။
 ```
 cd E:\Depolyment\ios\ichat\worker; npx tsc --noEmit; npx wrangler deploy
 ```
@@ -161,7 +162,7 @@ admin dashboard · remote config · EAS Update with release notes + update notif
 ## 10. ကျန်သေးတာ ⏳
 
 - [x] Build 13 `eas update` ပို့ပြီး (2026-11-29) · native build `ios-b16` ကို iPhone (Impactor, Windows) သွင်းပြီး
-- [ ] **Worker redeploy** — 2026-11-29 04:41 UTC deploy က `b9bc94e` (private moment mention filter) မပါ: `cd worker; npx wrangler deploy` (login က layoungaway41 မှန်ပြီး)
+- [x] Worker redeploy (2026-11-29, version `836c8076`, `b9bc94e` ပါ)
 - [ ] ကျန်ဖုန်းတွေ native build သွင်း (Android `android-b11` apk / Obtainium; iPhone ကျန် Impactor)
 
 - [ ] **Build 12 (moment audience)** — အစဉ်: push → `eas update` → ဖုန်းအားလုံး Build 12 ယူပြီးမှ **firestore.rules ကို console မှာ Publish** (app အသစ်က rules ဟောင်း/အသစ် နှစ်မျိုးလုံးနဲ့ ရ; app ဟောင်းက rules အသစ်နဲ့ Moments feed error)။ Rules publish မလုပ်မချင်း private moment ကို technically ဖတ်လို့ရနေဆဲ။ Moment ဟောင်းတွေကို author ဖုန်း (Build 12) က `visibleTo ['*']` backfill (rules အသစ် publish ပြီးမှ ရ); publish မတိုင်ခင် `legacy` query က ဟောင်းတွေကို ဆက်ပြ၊ publish ပြီးရင် legacy query က permission error နဲ့ ငြိမ်သွား
