@@ -13,6 +13,8 @@ import {
 } from 'firebase/firestore';
 
 import { db } from '@/lib/firebase';
+import type { SharedList } from '@/lib/lists';
+import type { Mood } from '@/lib/mood';
 import { notifyRecipient } from '@/lib/notify';
 
 export type UserProfile = {
@@ -24,6 +26,8 @@ export type UserProfile = {
   bio?: string;
   /** set only while their battery is low (Settings → Safety), else null */
   battery?: SharedBattery | null;
+  /** today's mood ("😴 Sleepy"), shown for a day (lib/mood.ts) */
+  mood?: Mood | null;
 };
 
 export type SharedBattery = { level: number; charging: boolean; at: Timestamp | null };
@@ -55,6 +59,8 @@ export type Chat = {
   scheduled?: Record<string, ScheduledRef | null>;
   /** Shared countdowns shown at the top of the chat ("Trip ⛰️ — in 5 days"). */
   countdowns?: Record<string, Countdown | null>;
+  /** Shared lists (groceries, places to go…) both people edit (lib/lists.ts). */
+  lists?: Record<string, SharedList | null>;
   /** Per-user live activity ("recording voice…", "choosing a photo…"). */
   activity?: Record<string, { kind: ActivityKind; at: Timestamp | null } | null>;
   /** Per-user live location share (updated while their app is open, until `until`). */

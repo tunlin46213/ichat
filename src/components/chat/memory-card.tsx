@@ -22,8 +22,10 @@ function summary(messages: Message[]) {
 }
 
 /** "✨ 1 year ago today" card at the top of the chat; tap to look back. */
-export function MemoryCard({ memory, onOpen, onDismiss }: {
+export function MemoryCard({ memory, withName, onOpen, onDismiss }: {
   memory: Memory;
+  /** on the chat list: whose chat the memory is from */
+  withName?: string;
   onOpen: () => void;
   onDismiss: () => void;
 }) {
@@ -53,7 +55,10 @@ export function MemoryCard({ memory, onOpen, onDismiss }: {
           </View>
         )}
         <View style={styles.flex}>
-          <Text style={[styles.label, { color: theme.accent }]}>✨ {memory.label}</Text>
+          <Text style={[styles.label, { color: theme.accent }]} numberOfLines={1}>
+            ✨ {memory.label}
+            {withName ? ` · with ${withName}` : ''}
+          </Text>
           <Text style={[styles.sub, { color: theme.text }]} numberOfLines={1}>
             {summary(memory.messages)}
           </Text>
@@ -67,11 +72,15 @@ export function MemoryCard({ memory, onOpen, onDismiss }: {
 }
 
 /** The whole day: photo grid on top, then the conversation. */
-export function MemorySheet({ chatId, memory, nameOf, onClose }: {
+export function MemorySheet({ chatId, memory, nameOf, onClose, onOpenChat, onShuffle }: {
   chatId: string;
   memory: Memory;
   nameOf: (uid: string) => string;
   onClose: () => void;
+  /** chat list: a button to go to the chat */
+  onOpenChat?: () => void;
+  /** "You & them": pick another random day */
+  onShuffle?: () => void;
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -115,6 +124,27 @@ export function MemorySheet({ chatId, memory, nameOf, onClose }: {
             </View>
           ))}
         </ScrollView>
+        {onOpenChat || onShuffle ? (
+          <View style={styles.actions}>
+            {onShuffle ? (
+              <Pressable
+                onPress={onShuffle}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.action, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.7 : 1 }]}>
+                <Icon name="shuffle" size={15} color={theme.accent} fallback="🔀" />
+                <Text style={[styles.actionText, { color: theme.accent }]}>Another Memory</Text>
+              </Pressable>
+            ) : null}
+            {onOpenChat ? (
+              <Pressable
+                onPress={onOpenChat}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.action, { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 }]}>
+                <Text style={[styles.actionText, { color: '#fff' }]}>Open Chat</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
       </Animated.View>
       {viewer !== null ? (
         <PhotoViewer
@@ -195,6 +225,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   line: { gap: 2 },
+  actions: { flexDirection: 'row', gap: 8, paddingTop: 8 },
+  action: { flex: 1, flexDirection: 'row', gap: 6, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  actionText: { fontSize: 15, fontWeight: '700' },
   who: { fontSize: 12, fontWeight: '600' },
   text: { fontSize: 15 },
 });

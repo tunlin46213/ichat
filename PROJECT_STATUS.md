@@ -2,7 +2,7 @@
 
 > **Session အသစ်စတိုင်း ဒီဖိုင်ကို အရင်ဖတ်ပါ။** လက်ရှိအခြေအနေ၊ account/URL တွေ၊ build/update workflow တွေနဲ့ ကျန်တဲ့အလုပ်တွေ ဒီမှာ ရှိပါတယ်။
 > ပြီးသွားတဲ့ အလုပ်တွေရဲ့ အသေးစိတ် မှတ်တမ်း → [docs/history.md](docs/history.md)
-> Last updated: **2026-11-29** · App **Build 12** (runtime `1.0.0`) · native builds `b9bc94e` (2026-11-29, expo-battery ပါ)
+> Last updated: **2026-11-29** · App **Build 13** (runtime `1.0.0`, code ready — `eas update` မပို့ရသေး) · native builds `b9bc94e` (2026-11-29, expo-battery ပါ)
 
 ---
 
@@ -129,14 +129,15 @@ docs/history.md             finished work log
 config/app                  pushWorkerUrl, minBuildTime, updateMessage, androidStreamRinging
 config/admins               uids[] (console only) · config/invites  enabled, emails[]
 users/{uid}                 name, nameLower, bio? (≤100), avatarUrl, lastSeen, inApp, apps{ios|android|web: {build, buildTime, at}},
-                            battery{level, charging, at}|null (≤20% only, written with the heartbeat)
+                            battery{level, charging, at}|null (≤20% only, written with the heartbeat), mood{emoji, text, at}|null (24h)
 users/{uid}/private/push    androidTokens[], fcmTokens[], tokens[], quiet{on,start,end,calls,offset}, mutedStories[], storyAlerts
 users/{uid}/private/starred items{…}
 users/{uid}/storyArchive/{id}
 blocks/{uid}                blocked[]
 reports/{id}                reporterId, reportedUserId, reason, chatId, messageId (moment → "moment:{id}"), messageText
 chats/{a_b}                 members[2], names, lastMessage, unread, lastRead, deliveredAt, typing, activity, pinned, pinnedAt,
-                            archivedAt, hiddenAt, live, countdowns, scheduled, nudges{uid: ts} ("Thinking of you")
+                            archivedAt, hiddenAt, live, countdowns, scheduled, nudges{uid: ts} ("Thinking of you"),
+                            lists{id: {title, emoji, by, at, items{id: {text, by, at, doneBy?, doneAt?}}}} (Shared Lists)
 chats/{id}/messages/{id}    type text|image|audio|call|location, text, … , forwarded, moment{id,authorId,authorName,text,photoId,thumb,photoCount}
 chats/{id}/media/{id}       data (base64), mime, senderId, size, createdAt
 stories/{id} + storyMedia/{id}
@@ -154,9 +155,12 @@ photos & voice (playlist, transcription) · calls (Stream; **iPhone ↔ ဖု�
 Moments (mosaic, likes, threaded comments, @mentions, share to chat, drafts, On this day, filters, report) · profiles (bio, stats, tabs) ·
 Settings (search, Edit Profile, Account & Data, live values, storage incl. moments) · Bark / FCM alerts, quiet hours, grouping ·
 Build 11: Thinking of You (nudge) · You & them stats · Safe Arrival (foreground, home on device) · low battery status ·
+Build 13: Mood status · Shared Lists (chat doc, field-path writes) · Memory Lane on chat list + shuffle on You & them ·
 admin dashboard · remote config · EAS Update with release notes + update notifications · invite-only · block/report
 
 ## 10. ကျန်သေးတာ ⏳
+
+- [ ] **Build 13 ပို့ရန်** — "push" → `eas update --message "Build 13: Little things, shared"`။ Rules / worker / native ပြောင်းစရာ မလို
 
 - [ ] **Build 12 (moment audience)** — အစဉ်: push → `eas update` → ဖုန်းအားလုံး Build 12 ယူပြီးမှ **firestore.rules ကို console မှာ Publish** (app အသစ်က rules ဟောင်း/အသစ် နှစ်မျိုးလုံးနဲ့ ရ; app ဟောင်းက rules အသစ်နဲ့ Moments feed error)။ Rules publish မလုပ်မချင်း private moment ကို technically ဖတ်လို့ရနေဆဲ။ Moment ဟောင်းတွေကို author ဖုန်း (Build 12) က `visibleTo ['*']` backfill (rules အသစ် publish ပြီးမှ ရ); publish မတိုင်ခင် `legacy` query က ဟောင်းတွေကို ဆက်ပြ၊ publish ပြီးရင် legacy query က permission error နဲ့ ငြိမ်သွား
 

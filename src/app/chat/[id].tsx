@@ -36,6 +36,7 @@ import {
   stopSharing,
 } from '@/components/chat/live-location';
 import { MemoryCard, MemorySheet } from '@/components/chat/memory-card';
+import { ListBar, ListsSheet } from '@/components/chat/shared-lists';
 import { formatWhen, ScheduleSheet } from '@/components/chat/schedule-sheet';
 import { ScreenEffect } from '@/components/chat/screen-effect';
 import { SmartReplies } from '@/components/chat/smart-replies';
@@ -97,7 +98,9 @@ import { formatBattery } from '@/lib/battery';
 import { haptics } from '@/lib/haptics';
 import { startTracking } from '@/lib/live-location';
 import { getCurrentCoords, locationErrorMessage } from '@/lib/location';
+import { chatLists } from '@/lib/lists';
 import { dismissMemory, findMemory, type Memory } from '@/lib/memories';
+import { formatMood } from '@/lib/mood';
 import { mediaErrorMessage, pickImages, sendMediaMessage } from '@/lib/media';
 import { discard, failedReason, retry, sendText, useFailedMessages, verifyLeftovers } from '@/lib/outbox';
 import { sendNudge } from '@/lib/nudge';
@@ -201,6 +204,7 @@ function ChatScreen() {
   const [liveMapOpen, setLiveMapOpen] = useState(false);
   const [memory, setMemory] = useState<Memory | null>(null);
   const [memoryOpen, setMemoryOpen] = useState(false);
+  const [listsSheet, setListsSheet] = useState<{ listId?: string; adding?: boolean } | null>(null);
   const [celebrated, setCelebrated] = useState<string[]>(() => [...celebratedCountdowns]);
   const jumpedToUnread = useRef(false);
   // Floating "Today" / "Yesterday" pill at the top while scrolling through history.
@@ -647,6 +651,7 @@ function ChatScreen() {
   // Undelivered messages sit at the bottom (newest), marked "Not delivered".
   const visible = shown ? [...failedMessages, ...shown] : null;
   const countdowns = upcomingCountdowns(chat, listNow);
+  const lists = chatLists(chat);
   const hasMessages = !!visible && visible.length > 0;
   const otherTyping = isTyping(chat, otherId);
   const otherOnline = isOnline(profile?.lastSeen);
@@ -739,7 +744,11 @@ function ChatScreen() {
               <ChatHeaderTitle
               id={otherId}
               name={otherName}
-              status={[formatPresence(profile?.lastSeen), iBlocked ? null : formatBattery(profile?.battery)]
+              status={[
+                iBlocked ? null : formatMood(profile?.mood),
+                formatPresence(profile?.lastSeen),
+                iBlocked ? null : formatBattery(profile?.battery),
+              ]
                 .filter(Boolean)
                 .join(' · ')}
               typing={otherTyping}
@@ -801,6 +810,10 @@ function ChatScreen() {
           more={countdowns.length - 1}
           onPress={() => setCountdownSheet('list')}
         />
+      ) : null}
+
+      {!searching && lists.length ? (
+        <ListBar lists={lists} onPress={(listId) => setListsSheet({ listId })} />
       ) : null}
 
       {!searching ? (
@@ -1294,6 +1307,18 @@ function ChatScreen() {
         <LiveMapSheet chat={chat} myUid={myUid} nameOf={nameOf} onClose={() => setLiveMapOpen(false)} />
       ) : null}
 
+      {listsSheet ? (
+        <ListsSheet
+          chatId={id}
+          myUid={myUid}
+          lists={lists}
+          nameOf={nameOf}
+          startListId={listsSheet.listId}
+          startAdding={listsSheet.adding}
+          onClose={() => setListsSheet(null)}
+        />
+      ) : null}
+
       {memoryOpen && memory ? (
         <MemorySheet
           chatId={id}
@@ -1313,6 +1338,12 @@ function ChatScreen() {
           { label: 'Photos', icon: 'photo.on.rectangle', fallback: '🖼', onPress: () => sendImages('library') },
           { label: 'Location', icon: 'location.fill', fallback: '📍', onPress: () => setLocationSheet(true) },
           { label: 'Countdown', icon: 'calendar', fallback: '📅', onPress: () => setCountdownSheet('add') },
+          {
+            label: lists.length ? 'Shared Lists' : 'Shared List',
+            icon: 'checklist',
+            fallback: '📝',
+            onPress: () => setListsSheet(lists.length ? {} : { adding: true }),
+          },
           { label: 'Thinking of You', icon: 'heart.fill', fallback: '💗', onPress: nudge },
         ]}
       />

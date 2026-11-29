@@ -27,6 +27,7 @@ import { chatIdFor, formatPresence, isOnline } from '@/lib/chat';
 import { requestChatSearch } from '@/lib/chat-events';
 import { confirmDestructive } from '@/lib/confirm';
 import { formatBattery } from '@/lib/battery';
+import { formatMood } from '@/lib/mood';
 import { haptics } from '@/lib/haptics';
 import { REPORT_REASONS, submitReport, type ReportReason } from '@/lib/moderation';
 import { useUserMoments } from '@/lib/moments';
@@ -282,6 +283,13 @@ function UserScreen() {
         <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>
           {isMe ? `${name} (You)` : name}
         </Text>
+        {!blocked && formatMood(profile?.mood) ? (
+          <View style={[styles.moodPill, { backgroundColor: `${bubbleColor}1F` }]}>
+            <Text style={[styles.moodText, { color: theme.text }]} numberOfLines={1}>
+              {formatMood(profile?.mood)}
+            </Text>
+          </View>
+        ) : null}
         <View style={styles.presenceRow}>
           {online && !blocked ? <View style={styles.onlineDot} /> : null}
           <Text style={[styles.presence, { color: online && !blocked ? theme.success : theme.textSecondary }]}>
@@ -491,6 +499,8 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center', gap: 4, paddingBottom: Spacing.two },
   cover: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
   presenceRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  moodPill: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14, marginBottom: 4, maxWidth: 280 },
+  moodText: { fontSize: 14, fontWeight: '600' },
   bio: { fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 6, maxWidth: 320 },
   photoBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.88)', alignItems: 'center', justifyContent: 'center', gap: 16 },
   photoFull: { width: 280, height: 280, borderRadius: 140 },

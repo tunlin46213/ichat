@@ -1,10 +1,12 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Avatar } from '@/components/avatar';
 import { HeaderAction } from '@/components/header-action';
+import { Icon } from '@/components/icon';
 import { Radius, Spacing } from '@/constants/theme';
 import { useAppearance } from '@/context/appearance';
 import { useAuth } from '@/context/auth';
@@ -12,7 +14,9 @@ import { useChats } from '@/context/chats';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 import { useUserProfile } from '@/hooks/use-user-profile';
-import { chatIdFor } from '@/lib/chat';
+import { chatIdFor, previewFor } from '@/lib/chat';
+import { haptics } from '@/lib/haptics';
+import { memoryForDay, type Memory } from '@/lib/memories';
 import { goBack } from '@/lib/nav';
 import { busiestDay, byMonth, loadUsStats, streaks, topEmojis, type UsStats } from '@/lib/us-stats';
 
@@ -54,6 +58,8 @@ export default function UsScreen() {
 
   const [stats, setStats] = useState<{ key: string; value: UsStats; done: boolean } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [memory, setMemory] = useState<{ key: string; value: Memory } | null>(null);
+  const [shuffling, setShuffling] = useState(false);
   const now = useNow(60 * 60_000);
   const key = `${chatId}:${hiddenBefore}`;
   const ready = !!chats;
@@ -79,6 +85,32 @@ export default function UsScreen() {
   }, [ready, chatId, hiddenBefore, key]);
 
   const s = stats?.key === key ? stats.value : null;
+
+  // Memory Lane: a random earlier day with a real conversation (≥ 3 messages).
+  async function shuffle() {
+    if (!s || shuffling) return;
+    const recent = Date.now() - 7 * 86_400_000;
+    const days = Object.entries(s.days)
+      .filter(([k, n]) => n >= 3 && new Date(`${k}T00:00:00`).getTime() < recent && k !== memory?.key)
+      .map(([k]) => k);
+    if (!days.length) return;
+    haptics.selection();
+    setShuffling(true);
+    try {
+      for (let tries = 0; tries < 3; tries++) {
+        const pick = days[Math.floor(Math.random() * days.length)];
+        const value = await memoryForDay(chatId, pick, hiddenBefore);
+        if (value) {
+          setMemory({ key: pick, value });
+          break;
+        }
+      }
+    } catch {
+      // offline: the button stays, try again later
+    } finally {
+      setShuffling(false);
+    }
+  }
   const loading = !stats || stats.key !== key || !stats.done;
   const card = [styles.card, { backgroundColor: theme.glassCard, borderColor: theme.glassBorder }];
 
@@ -233,6 +265,52 @@ export default function UsScreen() {
         </View>
       ) : null}
 
+      {Object.values(s.days).some((n) => n >= 3) && s.first && now - s.first.at > 7 * 86_400_000 ? (
+        <View style={card}>
+          <Text style={[styles.cardTitle, { color: theme.text }]}>Memory Lane</Text>
+          {memory ? (
+            <Animated.View key={memory.key} entering={FadeInDown.duration(220)} style={styles.memory}>
+              <Text style={[styles.memoryDay, { color: bubbleColor }]}>✨ {memory.value.label}</Text>
+              {memory.value.messages.some((m) => m.thumb) ? (
+                <View style={styles.thumbs}>
+                  {memory.value.messages
+                    .filter((m) => m.type === 'image' && m.thumb)
+                    .slice(0, 4)
+                    .map((m) => (
+                      <Image key={m.id} source={{ uri: `data:image/jpeg;base64,${m.thumb}` }} style={styles.thumb} contentFit="cover" />
+                    ))}
+                </View>
+              ) : null}
+              {memory.value.messages
+                .filter((m) => m.type !== 'image')
+                .slice(0, 6)
+                .map((m) => (
+                  <Text key={m.id} style={[styles.line, { color: theme.text }]} numberOfLines={2}>
+                    <Text style={{ color: theme.textSecondary, fontWeight: '600' }}>
+                      {m.senderId === myUid ? 'You' : name}:{' '}
+                    </Text>
+                    {previewFor(m)}
+                  </Text>
+                ))}
+            </Animated.View>
+          ) : (
+            <Text style={[styles.small, { color: theme.textSecondary }]}>Go back to a random day you two talked.</Text>
+          )}
+          <Pressable
+            onPress={shuffle}
+            disabled={shuffling}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.shuffle, { backgroundColor: `${bubbleColor}1F`, opacity: pressed || shuffling ? 0.7 : 1 }]}>
+            {shuffling ? (
+              <ActivityIndicator size="small" />
+            ) : (
+              <Icon name="shuffle" size={15} color={bubbleColor} fallback="🔀" />
+            )}
+            <Text style={[styles.shuffleText, { color: bubbleColor }]}>{memory ? 'Another Memory' : 'Shuffle a Memory'}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       {s.first ? (
         <View style={card}>
           <Text style={[styles.cardTitle, { color: theme.text }]}>Where it all started</Text>
@@ -288,6 +366,12 @@ const styles = StyleSheet.create({
   chartBarArea: { height: 90, width: '100%', justifyContent: 'flex-end' },
   chartBar: { width: '100%', borderRadius: 4 },
   chartLabel: { fontSize: 11 },
+  memory: { gap: 6 },
+  memoryDay: { fontSize: 13, fontWeight: '800' },
+  thumbs: { flexDirection: 'row', gap: 4 },
+  thumb: { width: 64, height: 64, borderRadius: 10 },
+  shuffle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 42, borderRadius: 12, marginTop: 4 },
+  shuffleText: { fontSize: 15, fontWeight: '700' },
   firstBubble: { maxWidth: '85%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9 },
   footer: { fontSize: 13, lineHeight: 18, textAlign: 'center', marginHorizontal: Spacing.three },
 });

@@ -99,3 +99,18 @@ export async function findMemory(chatId: string, hiddenBefore: number): Promise<
 export function dismissMemory(chatId: string) {
   return writeStore(chatId, { date: dayKey(new Date()), offset: null, dismissed: true });
 }
+
+/** A day picked from the "You & them" counts ('YYYY-MM-DD'), for "Shuffle a memory". */
+export async function memoryForDay(chatId: string, key: string, hiddenBefore: number): Promise<Memory | null> {
+  const [y, m, d] = key.split('-').map(Number);
+  if (!y || !m || !d) return null;
+  const day = new Date(y, m - 1, d);
+  const messages = await loadDay(chatId, day, hiddenBefore);
+  if (!messages.length) return null;
+  const years = new Date().getFullYear() - y;
+  const label =
+    years > 0 && new Date().getMonth() === m - 1 && new Date().getDate() === d
+      ? `${years} year${years > 1 ? 's' : ''} ago today`
+      : day.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
+  return { label, day, messages };
+}

@@ -1,5 +1,26 @@
 [
   {
+    "build": 13,
+    "title": "Little things, shared",
+    "items": [
+      {
+        "icon": "face.smiling",
+        "color": "#FF9F0A",
+        "text": "Mood: tap “Set a mood” on your card in Settings. People see it next to your name for 24 hours."
+      },
+      {
+        "icon": "checklist",
+        "color": "#34C759",
+        "text": "Shared Lists: tap + in a chat → Shared List for groceries, places to go or films. You both add and tick items, live."
+      },
+      {
+        "icon": "sparkles",
+        "color": "#AF52DE",
+        "text": "Memory Lane: “On this day” now shows on the chat list too, and You & them can shuffle a random day you talked."
+      }
+    ]
+  },
+  {
     "build": 12,
     "title": "Moments for just a few",
     "items": [

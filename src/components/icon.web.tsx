@@ -128,6 +128,9 @@ const SF_TO_IONICONS: Record<string, IoniconName> = {
   'sparkles': 'sparkles',
   'house.fill': 'home',
   'arrow.right': 'arrow-forward',
+  checklist: 'list',
+  circle: 'ellipse-outline',
+  shuffle: 'shuffle',
 };
 
 /** Web version of Icon: maps SF Symbol names to Ionicons. Same props as icon.tsx. */

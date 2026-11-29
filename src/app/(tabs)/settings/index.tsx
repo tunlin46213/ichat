@@ -9,6 +9,7 @@ import { AuroraBackground } from '@/components/aurora';
 import { Avatar } from '@/components/avatar';
 import { openBatterySettings } from '@/components/banners';
 import { Icon, type IconName } from '@/components/icon';
+import { MoodSheet } from '@/components/mood-sheet';
 import { Row, Section, settingsStyles } from '@/components/settings/ui';
 import { toast } from '@/components/toast';
 import { useAppUpdate } from '@/components/update-sheet';
@@ -32,6 +33,7 @@ import { formatHour, useQuietHours } from '@/lib/quiet-hours';
 import { buildLabel } from '@/lib/runtime';
 import { useArrivalSettings } from '@/lib/safe-arrival';
 import { useStarred } from '@/lib/starred';
+import { formatMood } from '@/lib/mood';
 import { formatBytes, FREE_STORAGE_BYTES, momentsUsage, useStorageTotal } from '@/lib/storage-usage';
 import { useUserMoments } from '@/lib/moments';
 
@@ -69,6 +71,8 @@ export default function SettingsScreen() {
   const storage = chatStorage === null ? null : chatStorage + momentsUsage(myMoments).bytes;
   const update = useAppUpdate();
   const [whatsNew, setWhatsNew] = useState(false);
+  const [moodOpen, setMoodOpen] = useState(false);
+  const mood = formatMood(profile?.mood);
   const [search, setSearch] = useState('');
   const [pushState, setPushState] = useState<WebPushState>(() => getWebPushState());
   const name = displayName ?? 'You';
@@ -252,6 +256,21 @@ export default function SettingsScreen() {
                 <Text style={[styles.profileEmail, { color: theme.textSecondary }]} numberOfLines={1}>
                   {user?.email}
                 </Text>
+                {uid ? (
+                  <Pressable
+                    onPress={() => {
+                      haptics.selection();
+                      setMoodOpen(true);
+                    }}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel={mood ? `Mood: ${mood}. Change` : 'Set a mood'}
+                    style={[styles.moodPill, { backgroundColor: mood ? `${theme.accent}1F` : theme.backgroundElement }]}>
+                    <Text style={[styles.moodPillText, { color: mood ? theme.text : theme.accent }]} numberOfLines={1}>
+                      {mood ?? '＋ Set a mood'}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
               <Icon name="chevron.right" size={14} color={theme.textSecondary} fallback="" />
             </Pressable>
@@ -306,6 +325,7 @@ export default function SettingsScreen() {
         />
       ) : null}
       {update.sheet}
+      {moodOpen && uid ? <MoodSheet uid={uid} mood={profile?.mood} onClose={() => setMoodOpen(false)} /> : null}
     </View>
   );
 }
@@ -333,6 +353,8 @@ const styles = StyleSheet.create({
   profileName: { fontSize: 20, fontWeight: '700', letterSpacing: -0.3 },
   profileBio: { fontSize: 14, lineHeight: 19 },
   profileEmail: { fontSize: 13 },
+  moodPill: { alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, maxWidth: '100%' },
+  moodPillText: { fontSize: 13, fontWeight: '600' },
   logout: {
     flexDirection: 'row',
     alignItems: 'center',

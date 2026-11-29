@@ -22,6 +22,7 @@ import {
   VerifyEmailBanner,
 } from '@/components/banners';
 import { ChatPreview } from '@/components/chat-preview';
+import { ChatListMemory } from '@/components/chat-list-memory';
 import { HeaderAction } from '@/components/header-action';
 import { Icon, type IconName } from '@/components/icon';
 import { ListMessage } from '@/components/list-states';
@@ -59,6 +60,7 @@ import {
   type Chat,
   type UserProfile,
 } from '@/lib/chat';
+import { currentMood } from '@/lib/mood';
 import { confirmDestructive } from '@/lib/confirm';
 import { useDrafts } from '@/lib/drafts';
 import { haptics } from '@/lib/haptics';
@@ -207,6 +209,7 @@ export default function ChatsScreen() {
               search={{ value: search, onChangeText: setSearch }}
             />
             <Greeting chats={chats} myUid={myUid} profiles={profiles} />
+            {!term && !inArchive ? <ChatListMemory chats={chats} myUid={myUid} nameOf={nameOf} /> : null}
             <UpdateBanner />
             <VerifyEmailBanner />
             <InstallBanner />
@@ -615,6 +618,11 @@ function ChatRow({ chat, myUid, profile, name, pinnedCount }: {
               numberOfLines={1}>
               {name}
             </Text>
+            {currentMood(profile?.mood) ? (
+              <Text style={styles.moodEmoji} accessibilityLabel={`Mood ${currentMood(profile?.mood)?.text ?? ''}`}>
+                {currentMood(profile?.mood)?.emoji}
+              </Text>
+            ) : null}
             {pinned ? <Icon name="pin.fill" size={11} color={theme.warning} fallback="📌" /> : null}
             {myScheduled ? (
               <View style={styles.scheduledTag} accessibilityLabel={`${myScheduled} scheduled`}>
@@ -1038,6 +1046,7 @@ const styles = StyleSheet.create({
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rowBottom: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 20 },
   previewRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  moodEmoji: { fontSize: 15 },
   name: { flex: 1, fontSize: 17, fontWeight: '600', letterSpacing: -0.3 },
   nameUnread: { fontWeight: '700' },
   time: { fontSize: 14, fontVariant: ['tabular-nums'] },
