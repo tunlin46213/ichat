@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { Stack, type Href } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
@@ -22,6 +23,8 @@ import { Icon } from '@/components/icon';
 import { toast } from '@/components/toast';
 import { Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
+import { useBlocks } from '@/context/blocks';
+import { useChats } from '@/context/chats';
 import { useTheme } from '@/hooks/use-theme';
 import { useUserProfiles } from '@/hooks/use-user-profiles';
 import { haptics } from '@/lib/haptics';
@@ -29,6 +32,7 @@ import { mediaErrorMessage, pickImages, type PickedImage } from '@/lib/media';
 import {
   clearMomentDraft,
   loadMomentDraft,
+  MAX_AUDIENCE,
   MAX_MOMENT_PHOTOS,
   MAX_MOMENT_TEXT,
   postMoment,
@@ -36,6 +40,7 @@ import {
 } from '@/lib/moments';
 import { goBack } from '@/lib/nav';
 import { useBlurOnLeave } from '@/hooks/use-dismiss-keyboard';
+import { otherMemberId } from '@/lib/chat';
 
 type Draft = PickedImage & { key: string };
 
@@ -53,6 +58,23 @@ export default function NewMomentScreen() {
   const { user } = useAuth();
   const uid = user?.uid ?? '';
   const me = useUserProfiles(uid ? [uid] : [])[uid];
+  const headerHeight = useHeaderHeight();
+  const { chats } = useChats();
+  const { isBlocked } = useBlocks();
+  // Who sees it: [] = everyone on iChat, else just these people (and me).
+  const [audience, setAudience] = useState<string[]>([]);
+  const [pickingAudience, setPickingAudience] = useState(false);
+  const people = (chats ?? [])
+    .map((c) => {
+      const other = otherMemberId(c, uid);
+      return { uid: other, name: c.names?.[other] ?? 'Someone' };
+    })
+    .filter((p) => p.uid !== uid && !isBlocked(p.uid));
+  const audienceLabel = !audience.length
+    ? 'Everyone on iChat'
+    : audience.length === 1
+      ? `Only ${people.find((p) => p.uid === audience[0])?.name ?? '1 person'}`
+      : `Only ${audience.length} people`;
   const [text, setText] = useState('');
   const [photos, setPhotos] = useState<Draft[]>([]);
   const [preparing, setPreparing] = useState(false);
@@ -161,7 +183,7 @@ export default function NewMomentScreen() {
     input.current?.blur();
     posted.current = true;
     await saveMomentDraft({ text, photos: photos.map(({ key: _key, ...p }) => p) }).catch(() => true);
-    const upload = postMoment(user.uid, text, photos);
+    const upload = postMoment(user.uid, text, photos, audience);
     haptics.success();
     if (mounted.current) goBack('/moments' as Href);
     upload.then(
@@ -190,7 +212,10 @@ export default function NewMomentScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}>
+      behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}
+      // The screen sits under the header: without its height the toolbar (Photos · Camera)
+      // ended up behind the keyboard.
+      keyboardVerticalOffset={Platform.OS === 'ios' ? headerHeight : 0}>
       <Stack.Screen
         options={{
           headerShown: true,
@@ -232,12 +257,72 @@ export default function NewMomentScreen() {
             <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>
               {me?.name ?? user?.displayName ?? 'You'}
             </Text>
-            <View style={[styles.audience, { borderColor: theme.separator }]}>
-              <Icon name="person.2.fill" size={11} color={theme.accent} fallback="👥" />
-              <Text style={[styles.audienceText, { color: theme.accent }]}>Everyone on iChat</Text>
-            </View>
+            <Pressable
+              onPress={() => {
+                haptics.selection();
+                setPickingAudience((v) => !v);
+              }}
+              disabled={posting}
+              accessibilityRole="button"
+              accessibilityLabel={`Who can see this: ${audienceLabel}. Change`}
+              style={[styles.audience, { borderColor: theme.separator }]}>
+              <Icon
+                name={audience.length ? 'lock.fill' : 'person.2.fill'}
+                size={11}
+                color={theme.accent}
+                fallback={audience.length ? '🔒' : '👥'}
+              />
+              <Text style={[styles.audienceText, { color: theme.accent }]} numberOfLines={1}>
+                {audienceLabel}
+              </Text>
+              <Icon name="chevron.down" size={10} color={theme.accent} fallback="▾" />
+            </Pressable>
           </View>
         </View>
+
+        {pickingAudience ? (
+          <Animated.View
+            entering={FadeIn.duration(160)}
+            exiting={FadeOut.duration(120)}
+            style={[styles.picker, { backgroundColor: theme.backgroundElement }]}>
+            <Text style={[styles.pickerTitle, { color: theme.textSecondary }]}>WHO CAN SEE THIS</Text>
+            <View style={styles.chips}>
+              <AudienceChip
+                label="Everyone"
+                icon="person.2.fill"
+                selected={!audience.length}
+                onPress={() => {
+                  haptics.selection();
+                  setAudience([]);
+                }}
+              />
+              {people.map((p) => {
+                const on = audience.includes(p.uid);
+                return (
+                  <AudienceChip
+                    key={p.uid}
+                    label={p.name}
+                    icon={on ? 'checkmark' : 'person.fill'}
+                    selected={on}
+                    onPress={() => {
+                      haptics.selection();
+                      setAudience((list) =>
+                        on ? list.filter((x) => x !== p.uid) : [...list, p.uid].slice(0, MAX_AUDIENCE)
+                      );
+                    }}
+                  />
+                );
+              })}
+            </View>
+            <Text style={[styles.pickerHint, { color: theme.textSecondary }]}>
+              {people.length
+                ? audience.length
+                  ? 'Only the people you picked (and you) can see it, like it and comment.'
+                  : 'Pick people to share this moment with only them.'
+                : 'Start a chat with someone to share a moment with only them.'}
+            </Text>
+          </Animated.View>
+        ) : null}
 
         {restored ? (
           <View style={[styles.draftBar, { backgroundColor: theme.backgroundElement }]}>
@@ -349,6 +434,27 @@ export default function NewMomentScreen() {
   );
 }
 
+function AudienceChip({ label, icon, selected, onPress }: {
+  label: string;
+  icon: 'person.2.fill' | 'person.fill' | 'checkmark';
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: selected }}
+      style={[styles.chip, { backgroundColor: selected ? theme.accent : theme.background }]}>
+      <Icon name={icon} size={12} color={selected ? '#fff' : theme.textSecondary} fallback="" />
+      <Text style={[styles.chipText, { color: selected ? '#fff' : theme.text }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 function ToolButton({ icon, fallback, label, color, disabled, onPress }: {
   icon: 'photo.on.rectangle' | 'camera.fill';
   fallback: string;
@@ -399,7 +505,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  audienceText: { fontSize: 12, fontWeight: '600' },
+  audienceText: { fontSize: 12, fontWeight: '600', maxWidth: 200 },
+  picker: { borderRadius: Radius.md, padding: 12, gap: 10 },
+  pickerTitle: { fontSize: 12, fontWeight: '600' },
+  pickerHint: { fontSize: 12, lineHeight: 16 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7, maxWidth: '100%' },
+  chipText: { fontSize: 14, fontWeight: '600', flexShrink: 1 },
   input: {
     fontSize: 19,
     lineHeight: 26,

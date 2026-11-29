@@ -2,7 +2,7 @@
 
 > **Session အသစ်စတိုင်း ဒီဖိုင်ကို အရင်ဖတ်ပါ။** လက်ရှိအခြေအနေ၊ account/URL တွေ၊ build/update workflow တွေနဲ့ ကျန်တဲ့အလုပ်တွေ ဒီမှာ ရှိပါတယ်။
 > ပြီးသွားတဲ့ အလုပ်တွေရဲ့ အသေးစိတ် မှတ်တမ်း → [docs/history.md](docs/history.md)
-> Last updated: **2026-11-29** · App **Build 11** (runtime `1.0.0`) · native builds `e041568`
+> Last updated: **2026-11-29** · App **Build 12** (runtime `1.0.0`) · native builds `e041568`
 
 ---
 
@@ -139,9 +139,10 @@ chats/{a_b}                 members[2], names, lastMessage, unread, lastRead, de
 chats/{id}/messages/{id}    type text|image|audio|call|location, text, … , forwarded, moment{id,authorId,authorName,text,photoId,thumb,photoCount}
 chats/{id}/media/{id}       data (base64), mime, senderId, size, createdAt
 stories/{id} + storyMedia/{id}
-moments/{id}                authorId, text?, photos[{id,width,height,thumb,size}], likes{uid:ts}, commentCount, createdAt
+moments/{id}                authorId, text?, photos[{id,width,height,thumb,size}], likes{uid:ts}, commentCount, createdAt,
+                            visibleTo ['*'] | [author, ...uids] (မရှိ = public; feed = query ၃ ခု public/shared/mine ပေါင်း)
 moments/{id}/comments/{id}  authorId, text, replyTo{id,authorId,name}?, mentions[]?, likes{uid:ts}?, createdAt
-momentMedia/{photoId}       ownerId, data (base64 1080px), mime
+momentMedia/{photoId}       ownerId, data (base64 1080px), mime, visibleTo (moment နဲ့ တူ)
 ```
 KV `BARK`: `bark:{uid}`, `story-alerted:*`, `moment-like:*`, `update-announced:{platform}:{runtime}`
 
@@ -155,6 +156,8 @@ Build 11: Thinking of You (nudge) · You & them stats · Safe Arrival (foregroun
 admin dashboard · remote config · EAS Update with release notes + update notifications · invite-only · block/report
 
 ## 10. ကျန်သေးတာ ⏳
+
+- [ ] **Build 12 (moment audience)** — အစဉ်: push → `eas update` → ဖုန်းအားလုံး Build 12 ယူပြီးမှ **firestore.rules ကို console မှာ Publish** (app အသစ်က rules ဟောင်း/အသစ် နှစ်မျိုးလုံးနဲ့ ရ; app ဟောင်းက rules အသစ်နဲ့ Moments feed error)။ Rules publish မလုပ်မချင်း private moment ကို technically ဖတ်လို့ရနေဆဲ။ Moment ဟောင်းတွေကို author ဖုန်း (Build 12) က `visibleTo ['*']` backfill (rules အသစ် publish ပြီးမှ ရ); publish မတိုင်ခင် `legacy` query က ဟောင်းတွေကို ဆက်ပြ၊ publish ပြီးရင် legacy query က permission error နဲ့ ငြိမ်သွား
 
 - [ ] **Build 11 ပို့ရန်** (code push ပြီး `df73d11`): ① `npx wrangler logout` → `npx wrangler login` (**layoungaway41** account — ဒီစက်က account ဟောင်း `ac2a10ad…` နဲ့ login ဖြစ်နေလို့ KV `BARK` not found) → `npx wrangler deploy` ② `eas update`
 - [ ] Battery status (`expo-battery`) က **native build အသစ်** မှ အလုပ်လုပ် — `requireOptionalNativeModule` နဲ့ guard ထားလို့ `version` 1.0.0 မပြောင်းဘဲ OTA ဆက်ရ (ဖုန်းဟောင်းမှာ Settings → Safety မှာ "Needs the newest iChat install" ပြ)

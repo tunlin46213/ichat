@@ -16,11 +16,12 @@ import {
   updateDoc,
   where,
   writeBatch,
+  type Query,
 } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 
 import { ensureChat, sendMessage, type SharedMoment } from '@/lib/chat';
-import { db } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
 import type { PickedImage } from '@/lib/media';
 import { submitReport, type ReportReason } from '@/lib/moderation';
 import { post } from '@/lib/notify';
@@ -30,7 +31,9 @@ import { post } from '@/lib/notify';
  *   moments/{id}                 authorId, text, photos[{id, width, height, thumb}],
  *                                likes{uid: ts}, commentCount, createdAt
  *   moments/{id}/comments/{id}   authorId, text, createdAt
- *   momentMedia/{photoId}        ownerId, data (base64 JPEG ≤ 1080 px), mime
+ *   momentMedia/{photoId}        ownerId, data (base64 JPEG ≤ 1080 px), mime, visibleTo
+ * `visibleTo` is who may see it: ['*'] for everyone on iChat, or the author plus the
+ * people picked. Old posts without it count as everyone's (the rules agree).
  * Photos live in their own docs (like chat media) so the feed stays light; each one is
  * loaded only when its card is on screen.
  */
@@ -49,8 +52,23 @@ export type Moment = {
   photos?: MomentPhoto[];
   likes?: Record<string, Timestamp | null>;
   commentCount?: number;
+  /** ['*'] = everyone; else the author + the people picked (missing on old posts = everyone) */
+  visibleTo?: string[];
   createdAt: Timestamp | null;
 };
+
+export const EVERYONE = '*';
+/** Most people one moment can be shown to (the rules allow 20 entries incl. the author). */
+export const MAX_AUDIENCE = 19;
+
+export function isPublicMoment(m: Pick<Moment, 'visibleTo'>) {
+  return !m.visibleTo || m.visibleTo.includes(EVERYONE);
+}
+
+/** The uids a private moment is shown to, besides its author ([] = everyone). */
+export function audienceOf(m: Pick<Moment, 'visibleTo' | 'authorId'>) {
+  return isPublicMoment(m) ? [] : (m.visibleTo ?? []).filter((u) => u !== m.authorId);
+}
 
 /** The comment a reply answers (name kept so it shows even if that comment is deleted). */
 export type CommentReplyTo = { id: string; authorId: string; name: string };
@@ -68,12 +86,15 @@ export type MomentComment = {
 
 const momentRef = (id: string) => doc(db, 'moments', id);
 
-export async function postMoment(uid: string, text: string, photos: PickedImage[]) {
+/** `audience`: uids to show it to; empty = everyone on iChat. */
+export async function postMoment(uid: string, text: string, photos: PickedImage[], audience: string[] = []) {
+  const people = [...new Set(audience)].filter((u) => u && u !== uid).slice(0, MAX_AUDIENCE);
+  const visibleTo = people.length ? [uid, ...people] : [EVERYONE];
   const batch = writeBatch(db);
   const ref = doc(collection(db, 'moments'));
   const stored: MomentPhoto[] = photos.slice(0, MAX_MOMENT_PHOTOS).map((p) => {
     const media = doc(collection(db, 'momentMedia'));
-    batch.set(media, { ownerId: uid, data: p.base64, mime: 'image/jpeg' });
+    batch.set(media, { ownerId: uid, data: p.base64, mime: 'image/jpeg', visibleTo });
     return {
       id: media.id,
       width: p.width,
@@ -87,6 +108,7 @@ export async function postMoment(uid: string, text: string, photos: PickedImage[
     ...(text.trim() ? { text: text.trim().slice(0, MAX_MOMENT_TEXT) } : {}),
     photos: stored,
     commentCount: 0,
+    visibleTo,
     createdAt: serverTimestamp(),
   });
   await batch.commit();
@@ -221,22 +243,94 @@ function notifyMomentActivity(
   }).catch(() => {});
 }
 
+// ── The moments I may see ──
+//
+// The rules only let me read public moments, ones shared with me, and my own, so the
+// feed is three queries merged here: no composite index needed (sorted on the phone),
+// and fine for a small circle of friends.
+
+type Visible = { moments: Moment[]; error: string | null };
+type Part = 'public' | 'shared' | 'mine' | 'legacy';
+
+function canSee(m: Moment, myUid: string) {
+  return m.authorId === myUid || isPublicMoment(m) || !!m.visibleTo?.includes(myUid);
+}
+
+function useVisibleMoments(myUid: string | undefined, reload = 0): Visible | null {
+  const [state, setState] = useState<{ key: string; parts: Partial<Record<Part, Moment[]>>; error: string | null } | null>(null);
+  const key = `${myUid ?? ''}:${reload}`;
+  useEffect(() => {
+    if (!myUid) return;
+    const col = collection(db, 'moments');
+    const queries: Record<Part, Query> = {
+      public: query(col, where('visibleTo', 'array-contains', EVERYONE), limit(500)),
+      shared: query(col, where('visibleTo', 'array-contains', myUid), limit(500)),
+      mine: query(col, where('authorId', '==', myUid), limit(500)),
+      // The old unfiltered feed: still works until the audience rules are published (and
+      // keeps not-yet-backfilled old posts in view meanwhile); refused afterwards.
+      legacy: query(col, orderBy('createdAt', 'desc'), limit(200)),
+    };
+    const unsubs = (Object.keys(queries) as Part[]).map((part) =>
+      onSnapshot(
+        queries[part],
+        (snap) => {
+          const list = snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }) as Moment);
+          if (part === 'mine') backfillAudience(list);
+          setState((prev) => ({
+            key,
+            parts: { ...(prev?.key === key ? prev.parts : {}), [part]: list },
+            error: prev?.key === key ? prev.error : null,
+          }));
+        },
+        (err) =>
+          setState((prev) => {
+            const parts = prev?.key === key ? prev.parts : {};
+            const error = prev?.key === key ? prev.error : null;
+            // Refused once the audience rules are live: expected, not an error.
+            if (part === 'legacy') return { key, parts: { ...parts, legacy: [] }, error };
+            return { key, parts: { ...parts, [part]: parts[part] ?? [] }, error: err.code };
+          })
+      )
+    );
+    return () => unsubs.forEach((u) => u());
+  }, [myUid, key]);
+
+  if (!myUid || state?.key !== key) return null;
+  const { parts } = state;
+  if (!parts.public || !parts.shared || !parts.mine) return null;
+  const byId = new Map<string, Moment>();
+  for (const m of [...(parts.legacy ?? []).filter((m) => canSee(m, myUid)), ...parts.public, ...parts.shared, ...parts.mine]) {
+    byId.set(m.id, m);
+  }
+  const moments = [...byId.values()].sort(
+    (a, b) => (b.createdAt?.toMillis() ?? Infinity) - (a.createdAt?.toMillis() ?? Infinity)
+  );
+  return { moments, error: state.error };
+}
+
+/**
+ * Posts from before audiences existed have no `visibleTo`, so the "public" query misses
+ * them. Their author's phone marks them public once (the rules let only the author).
+ */
+const backfilled = new Set<string>();
+function backfillAudience(mine: Moment[]) {
+  const old = mine.filter((m) => !m.visibleTo && !backfilled.has(m.id));
+  if (!old.length) return;
+  const batch = writeBatch(db);
+  for (const m of old.slice(0, 400)) {
+    backfilled.add(m.id);
+    batch.update(momentRef(m.id), { visibleTo: [EVERYONE] });
+  }
+  batch.commit().catch((err) => {
+    old.forEach((m) => backfilled.delete(m.id));
+    console.warn('Could not update old moments', err);
+  });
+}
+
 /** Newest first; `count` grows as the feed scrolls; a new `reload` re-subscribes (pull to refresh). */
 export function useMomentsFeed(enabled: boolean, count: number, reload = 0) {
-  const [state, setState] = useState<{ moments: Moment[]; error: string | null } | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    return onSnapshot(
-      query(collection(db, 'moments'), orderBy('createdAt', 'desc'), limit(count)),
-      (snap) =>
-        setState({
-          moments: snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }) as Moment),
-          error: null,
-        }),
-      (err) => setState((s) => ({ moments: s?.moments ?? [], error: err.code }))
-    );
-  }, [enabled, count, reload]);
-  return state;
+  const state = useVisibleMoments(enabled ? auth.currentUser?.uid : undefined, reload);
+  return state ? { moments: state.moments.slice(0, count), error: state.error } : null;
 }
 
 export function useMoment(id: string | undefined) {
@@ -366,7 +460,6 @@ export function markMomentsSeen() {
 /** Someone else posted after I last opened Moments. */
 export function useNewMoments(myUid: string | undefined) {
   const [, setTick] = useState(0);
-  const [latest, setLatest] = useState<{ at: number; authorId: string } | null>(null);
   useEffect(() => {
     const l = () => setTick((n) => n + 1);
     seenListeners.add(l);
@@ -374,40 +467,18 @@ export function useNewMoments(myUid: string | undefined) {
       seenListeners.delete(l);
     };
   }, []);
-  useEffect(() => {
-    if (!myUid) return;
-    return onSnapshot(
-      query(collection(db, 'moments'), orderBy('createdAt', 'desc'), limit(1)),
-      (snap) => {
-        const d = snap.docs[0];
-        setLatest(d ? { at: (d.get('createdAt') as Timestamp | null)?.toMillis() ?? 0, authorId: d.get('authorId') } : null);
-      },
-      () => {}
-    );
-  }, [myUid]);
-  return !!latest && latest.authorId !== myUid && latest.at > seenAt && seenAt > 0;
+  const latest = useVisibleMoments(myUid)?.moments.find((m) => m.authorId !== myUid);
+  const at = latest?.createdAt?.toMillis() ?? 0;
+  return !!latest && at > seenAt && seenAt > 0;
 }
 
 // ── Someone's moments (contact profile grid, "On this day") ──
 
-/** A person's moments, newest first (no composite index: sorted here). */
+/** A person's moments that I may see, newest first. */
 export function useUserMoments(uid: string | undefined, max = 60) {
-  const [state, setState] = useState<{ uid: string; moments: Moment[] } | null>(null);
-  useEffect(() => {
-    if (!uid) return;
-    return onSnapshot(
-      query(collection(db, 'moments'), where('authorId', '==', uid), limit(max)),
-      (snap) =>
-        setState({
-          uid,
-          moments: snap.docs
-            .map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }) as Moment)
-            .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0)),
-        }),
-      () => setState({ uid, moments: [] })
-    );
-  }, [uid, max]);
-  return uid && state?.uid === uid ? state.moments : null;
+  const state = useVisibleMoments(uid ? auth.currentUser?.uid : undefined);
+  if (!uid || !state) return null;
+  return state.moments.filter((m) => m.authorId === uid).slice(0, max);
 }
 
 export type MomentMemory = { moment: Moment; label: string };

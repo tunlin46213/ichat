@@ -1,5 +1,21 @@
 [
   {
+    "build": 12,
+    "title": "Moments for just a few",
+    "items": [
+      {
+        "icon": "lock.fill",
+        "color": "#0A84FF",
+        "text": "New Moment: tap “Everyone on iChat” to share a moment with only the people you pick."
+      },
+      {
+        "icon": "keyboard",
+        "color": "#8E8E93",
+        "text": "The Photos and Camera buttons now stay above the keyboard while you type."
+      }
+    ]
+  },
+  {
     "build": 11,
     "title": "Closer together",
     "items": [

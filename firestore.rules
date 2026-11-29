@@ -131,12 +131,31 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
     }
 
+    // Who may see a moment: its author, and `visibleTo` — ['*'] for everyone, or the
+    // people picked. Posts from before audiences (no `visibleTo`) are everyone's.
+    // Each clause matches one of the app's feed queries, so those queries are allowed.
+    function canSeeMoment(data) {
+      return data.authorId == request.auth.uid
+        || !('visibleTo' in data)
+        || '*' in data.visibleTo
+        || request.auth.uid in data.visibleTo;
+    }
+
+    function validAudience(d) {
+      return !('visibleTo' in d)
+        || (d.visibleTo is list
+            && d.visibleTo.size() >= 1
+            && d.visibleTo.size() <= 20
+            && ('*' in d.visibleTo || request.auth.uid in d.visibleTo));
+    }
+
     // Moments: posts with text and up to 9 photos that stay until the author deletes
-    // them. Every member can read them, like (only their own key) and comment.
+    // them. The people who can see one can like it (only their own key) and comment.
     match /moments/{momentId} {
-      allow read: if member();
+      allow read: if member() && canSeeMoment(resource.data);
       allow create: if member()
         && request.resource.data.authorId == request.auth.uid
+        && validAudience(request.resource.data)
         && (!('text' in request.resource.data)
             || (request.resource.data.text is string && request.resource.data.text.size() <= 1000))
         && request.resource.data.photos is list
@@ -144,7 +163,13 @@ service cloud.firestore {
         && (request.resource.data.photos.size() > 0 || request.resource.data.get('text', '').size() > 0)
         && !('likes' in request.resource.data)
         && request.resource.data.get('commentCount', 0) == 0;
-      allow update: if member() && (
+      allow update: if member() && canSeeMoment(resource.data) && (
+        // The author changes who can see it (also: old posts marked public).
+        (resource.data.authorId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visibleTo'])
+          && 'visibleTo' in request.resource.data
+          && validAudience(request.resource.data))
+        ||
         // Like / unlike: only my own entry.
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
           && request.resource.data.get('likes', {})
@@ -159,15 +184,20 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
 
       match /comments/{commentId} {
-        allow read: if member();
+        function parentVisible() {
+          let path = /databases/$(database)/documents/moments/$(momentId);
+          return exists(path) && canSeeMoment(get(path).data);
+        }
+
+        allow read: if member() && parentVisible();
         allow create: if member()
           && request.resource.data.authorId == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 500
-          && exists(/databases/$(database)/documents/moments/$(momentId));
+          && parentVisible();
         // Like / unlike a comment: only my own entry in `likes`.
-        allow update: if member()
+        allow update: if member() && parentVisible()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
           && request.resource.data.get('likes', {})
                .diff(resource.data.get('likes', {}))
@@ -179,9 +209,15 @@ service cloud.firestore {
       }
     }
 
-    // Moment photos (base64, ≤ 1080 px). People the author blocked can't open them.
+    // Moment photos (base64, ≤ 1080 px). Same audience as their moment (`visibleTo` is
+    // copied onto each photo); people the author blocked can't open them.
     match /momentMedia/{photoId} {
-      allow get: if member() && !blockedBy(resource.data.ownerId);
+      allow get: if member()
+        && !blockedBy(resource.data.ownerId)
+        && (resource.data.ownerId == request.auth.uid
+            || !('visibleTo' in resource.data)
+            || '*' in resource.data.visibleTo
+            || request.auth.uid in resource.data.visibleTo);
       allow create: if member()
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.data is string

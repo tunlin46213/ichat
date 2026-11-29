@@ -128,7 +128,7 @@ export default function MomentsScreen() {
   const moments = visible.filter((m) =>
     filter === 'photos' ? !!m.photos?.length : filter === 'mine' ? m.authorId === myUid : true
   );
-  const profiles = useUserProfiles([myUid, ...moments.flatMap((m) => [m.authorId, ...Object.keys(m.likes ?? {})])]);
+  const profiles = useUserProfiles([myUid, ...moments.flatMap((m) => [m.authorId, ...Object.keys(m.likes ?? {}), ...(m.authorId === myUid ? (m.visibleTo ?? []) : [])])]);
   const memory = useMemory(myUid);
   const me = profiles[myUid];
   const list = useRef<FlatList<Moment>>(null);

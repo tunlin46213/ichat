@@ -40,6 +40,7 @@ import { haptics } from '@/lib/haptics';
 import { REPORT_REASONS } from '@/lib/moderation';
 import { saveBase64Photo, saveLabel } from '@/lib/save-photo';
 import {
+  audienceOf,
   deleteMoment,
   isLiked,
   loadMomentPhoto,
@@ -168,6 +169,15 @@ export function MomentCard({ moment, myUid, profiles, now, onOpen, isNew }: {
   const preview = useRecentComments(moment.id, !!onOpen && comments > 0).filter((c) => !blocked.includes(c.authorId));
   const text = moment.text ?? '';
   const photos = moment.photos ?? [];
+  // Shared with only some people: say who, and don't offer sharing it further.
+  const audience = audienceOf(moment);
+  const audienceText = !audience.length
+    ? null
+    : mine
+      ? audience.length === 1
+        ? `Only ${profiles[audience[0]]?.name ?? '1 person'}`
+        : `Only ${audience.length} people`
+      : 'Shared with you';
   const statusCard = !photos.length && text.length > 0 && text.length <= 120 && text.split('\n').length <= 4;
   const long = !statusCard && isLong(text);
 
@@ -288,6 +298,7 @@ export function MomentCard({ moment, myUid, profiles, now, onOpen, isNew }: {
             <Text style={[styles.time, { color: theme.textSecondary }]}>
               {timeAgo(moment.createdAt?.toMillis(), now)}
               {photos.length > 1 ? ` · ${photos.length} photos` : ''}
+              {audienceText ? ` · 🔒 ${audienceText}` : ''}
             </Text>
           </View>
         </Pressable>
@@ -378,15 +389,17 @@ export function MomentCard({ moment, myUid, profiles, now, onOpen, isNew }: {
           <Icon name="bubble.left" size={19} color={theme.textSecondary} fallback="💬" />
           <Text style={[styles.actionText, { color: theme.textSecondary }]}>{comments || 'Comment'}</Text>
         </Pressable>
-        <Pressable
-          ref={shareButton}
-          onPress={() => openMenu('share')}
-          accessibilityRole="button"
-          accessibilityLabel="Share"
-          style={styles.action}>
-          <Icon name="paperplane" size={18} color={theme.textSecondary} fallback="✈️" />
-          <Text style={[styles.actionText, { color: theme.textSecondary }]}>Share</Text>
-        </Pressable>
+        {audienceText ? null : (
+          <Pressable
+            ref={shareButton}
+            onPress={() => openMenu('share')}
+            accessibilityRole="button"
+            accessibilityLabel="Share"
+            style={styles.action}>
+            <Icon name="paperplane" size={18} color={theme.textSecondary} fallback="✈️" />
+            <Text style={[styles.actionText, { color: theme.textSecondary }]}>Share</Text>
+          </Pressable>
+        )}
       </View>
 
       {/* Latest comments (feed only) */}

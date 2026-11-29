@@ -66,7 +66,7 @@ export default function MomentScreen() {
   useBlurOnLeave(input);
   const profiles = useUserProfiles([
     myUid,
-    ...(moment ? [moment.authorId, ...Object.keys(moment.likes ?? {})] : []),
+    ...(moment ? [moment.authorId, ...Object.keys(moment.likes ?? {}), ...(moment.visibleTo ?? [])] : []),
     ...(comments ?? []).map((c) => c.authorId),
   ]);
 
