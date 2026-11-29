@@ -71,7 +71,7 @@
 ### Native builds (native ပြောင်းမှ / တစ်ခါတစ်ရံ)
 - **iPhone:** [ios-sideload.yml](https://github.com/tunlin46213/ichat/actions/workflows/ios-sideload.yml) → Run workflow (~18 min) → artifact `iChat-ipa` → unzip → **Impactor** (ဖုန်း USB အရင်ချိတ်ပြီးမှ Impactor ဖွင့်) → install (data မပျောက်)။ `SIDELOAD=1` က push entitlement / RNFB / callingx ဖယ်
 - **Android:** [android-apk.yml](https://github.com/tunlin46213/ichat/actions/workflows/android-apk.yml) → artifact `iChat-apk` → Telegram/Drive နဲ့ ပို့ → install (signing key တူ — update in place)
-- Workflow ဖိုင်ပြင်တာကို Claude ရဲ့ PAT (`workflow` scope မရှိ) နဲ့ push မရ — GitHub website မှာ ပြင်ရ; Actions dispatch လည်း Claude မလုပ်နိုင် (user က Run workflow နှိပ်)
+- Workflow ဖိုင်: Windows စက်က git credential နဲ့ push ရ (2026-11-29 `34b5c7f` Node 24 actions); Actions dispatch ကိုတော့ Claude မလုပ်နိုင် (user က Run workflow နှိပ်)
 
 ### Cloudflare Worker
 ```
@@ -156,12 +156,11 @@ admin dashboard · remote config · EAS Update with release notes + update notif
 
 ## 10. ကျန်သေးတာ ⏳
 
-- [ ] **Build 11 ပို့ရန်**: `cd worker; npx wrangler deploy` (SAFE_PREVIEW မှာ 💗 / 🏠 ထည့်ထား) → commit/push → `eas update`
+- [ ] **Build 11 ပို့ရန်** (code push ပြီး `df73d11`): ① `npx wrangler logout` → `npx wrangler login` (**layoungaway41** account — ဒီစက်က account ဟောင်း `ac2a10ad…` နဲ့ login ဖြစ်နေလို့ KV `BARK` not found) → `npx wrangler deploy` ② `eas update`
 - [ ] Battery status (`expo-battery`) က **native build အသစ်** မှ အလုပ်လုပ် — `requireOptionalNativeModule` နဲ့ guard ထားလို့ `version` 1.0.0 မပြောင်းဘဲ OTA ဆက်ရ (ဖုန်းဟောင်းမှာ Settings → Safety မှာ "Needs the newest iChat install" ပြ)
 - [ ] Safe Arrival က foreground only (app ဖွင့်မှ စစ်) — background geofence လိုချင်ရင် `expo-task-manager` + background location (native build) နောက်မှ
 
 - [ ] **Native build အသစ် (iOS + Android)** — code ပြင်စရာ မလို၊ Run workflow ပဲ: `checkAutomatically NEVER` သက်ရောက်အောင် (app ဖွင့်တိုင်း အလိုလို update မဆွဲတော့) + embedded bundle နောက်ဆုံး build. `version` 1.0.0 မပြောင်းလို့ OTA ဆက်ရ
-- [ ] **GitHub workflows → Node 24 actions** — local မှာ ပြင်ပြီး (2026-11-29: checkout/setup-node/upload-artifact `@v7`, setup-java/setup-gradle `@v6`); push မရရင် (PAT `workflow` scope မရှိ) GitHub website မှာ အတူတူ ပြင်ပြီး `git pull`
 - [ ] **Android full-screen incoming call** — မစမ်းရသေး: Stream dashboard → Push → Firebase provider name `firebase` (service account JSON) → Firestore `config/app.androidStreamRinging = true` → Android ↔ ဖုန်း ခေါ်စမ်း
 - [ ] Feature မလုပ်ရသေး: **Face ID / Passcode app lock** (native → build လို)၊ **မြန်မာဘာသာ UI**၊ **chat list long-press preview** (group chat — user က မထည့်ဖို့ ဆုံးဖြတ်)
 - [ ] (optional) Web/PWA deploy (`firebase login` → `npm run deploy:web`)၊ web push VAPID key
