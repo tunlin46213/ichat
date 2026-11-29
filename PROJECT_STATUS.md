@@ -46,7 +46,7 @@
 | Service | ID / URL | မှတ်ချက် |
 |---|---|---|
 | Firebase | `ichat-2a37f` (Spark, asia-southeast1) | [console](https://console.firebase.google.com/project/ichat-2a37f) |
-| Firestore rules | [rules console](https://console.firebase.google.com/project/ichat-2a37f/firestore/rules) | [firestore.rules](firestore.rules) paste → Publish (2026-11-28 publish ပြီး) |
+| Firestore rules | [rules console](https://console.firebase.google.com/project/ichat-2a37f/firestore/rules) | [firestore.rules](firestore.rules) paste → Publish (2026-11-29 Build 12 moment-audience rules publish ပြီး) |
 | Cloudflare Worker | `https://ichat-push.ichat-push-worker.workers.dev` | name `ichat-push`, account **layoungaway41@gmail.com**, KV `BARK` |
 | Expo (EAS Update) | account **tunlin4621**, project `@tunlin4621/ichat` `95256ccb-3d53-412f-a563-b3aaef1f2aa6` | channel/branch `production` |
 | GitHub Actions | https://github.com/tunlin46213/ichat/actions | `iOS sideload build`, `Android APK build` |
@@ -163,11 +163,11 @@ admin dashboard · remote config · EAS Update with release notes + update notif
 
 - [x] Build 13 `eas update` ပို့ပြီး (2026-11-29) · native build `ios-b16` ကို iPhone (Impactor, Windows) သွင်းပြီး
 - [x] Worker redeploy (2026-11-29, version `836c8076`, `b9bc94e` ပါ)
-- [ ] ကျန်ဖုန်းတွေ native build သွင်း (Android `android-b11` apk / Obtainium; iPhone ကျန် Impactor)
+- [x] ဖုန်းအားလုံး native build `c066da5` သွင်းပြီး (2026-11-29)
 
-- [ ] **Build 12 (moment audience)** — အစဉ်: push → `eas update` → ဖုန်းအားလုံး Build 12 ယူပြီးမှ **firestore.rules ကို console မှာ Publish** (app အသစ်က rules ဟောင်း/အသစ် နှစ်မျိုးလုံးနဲ့ ရ; app ဟောင်းက rules အသစ်နဲ့ Moments feed error)။ Rules publish မလုပ်မချင်း private moment ကို technically ဖတ်လို့ရနေဆဲ။ Moment ဟောင်းတွေကို author ဖုန်း (Build 12) က `visibleTo ['*']` backfill (rules အသစ် publish ပြီးမှ ရ); publish မတိုင်ခင် `legacy` query က ဟောင်းတွေကို ဆက်ပြ၊ publish ပြီးရင် legacy query က permission error နဲ့ ငြိမ်သွား
+- [x] Build 12 moment audience rules publish ပြီး (2026-11-29) — moment ဟောင်းတွေကို author ဖုန်းက Moments ဖွင့်ရင် `visibleTo ['*']` backfill; `legacy` query က permission error နဲ့ ငြိမ်
 
-- [ ] Battery status (`expo-battery`) က **native build အသစ်** မှ အလုပ်လုပ် — `requireOptionalNativeModule` နဲ့ guard ထားလို့ `version` 1.0.0 မပြောင်းဘဲ OTA ဆက်ရ (ဖုန်းဟောင်းမှာ Settings → Safety မှာ "Needs the newest iChat install" ပြ)
+- [x] Battery status — ဖုန်းအားလုံး native build အသစ်ရပြီ
 - [ ] Safe Arrival က foreground only (app ဖွင့်မှ စစ်) — background geofence လိုချင်ရင် `expo-task-manager` + background location (native build) နောက်မှ
 
 - [ ] **Android full-screen incoming call** — မစမ်းရသေး: Stream dashboard → Push → Firebase provider name `firebase` (service account JSON) → Firestore `config/app.androidStreamRinging = true` → Android ↔ ဖုန်း ခေါ်စမ်း
