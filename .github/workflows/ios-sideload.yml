@@ -2,7 +2,9 @@
 # account needed). Install it on an iPhone with Sideloadly + a free Apple ID.
 #
 # Run it: GitHub repo → Actions → "iOS sideload build" → Run workflow.
-# Download: open the finished run → Artifacts → iChat-ipa.
+# Download: open the finished run → Artifacts → iChat-ipa, or the GitHub Release
+# `ios-b<run number>`. SideStore picks new builds up from the source at
+#   https://github.com/<repo>/releases/download/ios-source/source.json
 name: iOS sideload build
 
 on:
@@ -12,6 +14,9 @@ concurrency:
   group: ios-sideload
   cancel-in-progress: true
 
+permissions:
+  contents: write # publish the GitHub Release + SideStore source
+
 jobs:
   build:
     runs-on: macos-latest
@@ -20,6 +25,7 @@ jobs:
       SIDELOAD: '1' # app.config.js drops push (not allowed for free Apple IDs)
       EXPO_NO_TELEMETRY: '1'
       CI: '1'
+      NATIVE_BUILD: ${{ github.run_number }} # CFBundleVersion, so SideStore sees updates
     steps:
       - uses: actions/checkout@v7
 
@@ -70,3 +76,21 @@ jobs:
           name: iChat-ipa
           path: iChat.ipa
           retention-days: 14
+
+      - name: Publish release + SideStore source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ios-b${NATIVE_BUILD}"
+          # Pre-release, so Obtainium (Android) never picks the iPhone build.
+          gh release create "$TAG" iChat.ipa --prerelease --target "$GITHUB_SHA" \
+            --title "iChat for iPhone · build ${NATIVE_BUILD}" \
+            --notes "Unsigned .ipa from ${GITHUB_SHA::7}. Install with SideStore (or Impactor)."
+          node .github/scripts/sidestore-source.mjs iChat.ipa "$NATIVE_BUILD" "$TAG"
+          gh release view ios-source >/dev/null 2>&1 || gh release create ios-source --prerelease \
+            --title "SideStore source (iPhone)" \
+            --notes "Add this in SideStore → Sources: https://github.com/${GITHUB_REPOSITORY}/releases/download/ios-source/source.json"
+          gh release upload ios-source source.json --clobber
+          # Keep the newest 3 iPhone builds.
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -E '^ios-b[0-9]+$' \
+            | sort -t b -k2 -rn | tail -n +4 | xargs -r -I{} gh release delete {} --yes --cleanup-tag

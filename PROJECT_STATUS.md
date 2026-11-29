@@ -2,7 +2,7 @@
 
 > **Session အသစ်စတိုင်း ဒီဖိုင်ကို အရင်ဖတ်ပါ။** လက်ရှိအခြေအနေ၊ account/URL တွေ၊ build/update workflow တွေနဲ့ ကျန်တဲ့အလုပ်တွေ ဒီမှာ ရှိပါတယ်။
 > ပြီးသွားတဲ့ အလုပ်တွေရဲ့ အသေးစိတ် မှတ်တမ်း → [docs/history.md](docs/history.md)
-> Last updated: **2026-11-29** · App **Build 12** (runtime `1.0.0`) · native builds `e041568`
+> Last updated: **2026-11-29** · App **Build 12** (runtime `1.0.0`) · native builds `b9bc94e` (2026-11-29, expo-battery ပါ)
 
 ---
 
@@ -71,6 +71,7 @@
 ### Native builds (native ပြောင်းမှ / တစ်ခါတစ်ရံ)
 - **iPhone:** [ios-sideload.yml](https://github.com/tunlin46213/ichat/actions/workflows/ios-sideload.yml) → Run workflow (~18 min) → artifact `iChat-ipa` → unzip → **Impactor** (ဖုန်း USB အရင်ချိတ်ပြီးမှ Impactor ဖွင့်) → install (data မပျောက်)။ `SIDELOAD=1` က push entitlement / RNFB / callingx ဖယ်
 - **Android:** [android-apk.yml](https://github.com/tunlin46213/ichat/actions/workflows/android-apk.yml) → artifact `iChat-apk` → Telegram/Drive နဲ့ ပို့ → install (signing key တူ — update in place)
+- **Releases (one-tap update):** workflow တိုင်း GitHub Release ထုတ် — Android `android-b<run>` (latest → **Obtainium** က update ပြ), iPhone `ios-b<run>` (pre-release) + `ios-source/source.json` (**SideStore** source)။ `NATIVE_BUILD=run_number` → iOS CFBundleVersion / Android versionCode (`version` 1.0.0 မပြောင်း)။ Platform တစ်ခုစီ နောက်ဆုံး ၃ ခုပဲ ထား။ Setup → [SETUP.md](SETUP.md) "ဖုန်းပေါ်ကနေ ခလုတ်တစ်ချက်နဲ့ Update"
 - Workflow ဖိုင်: Windows စက်က git credential နဲ့ push ရ (2026-11-29 `34b5c7f` Node 24 actions); Actions dispatch ကိုတော့ Claude မလုပ်နိုင် (user က Run workflow နှိပ်)
 
 ### Cloudflare Worker

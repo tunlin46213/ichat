@@ -3,7 +3,8 @@
 # (allow "Install unknown apps" for the browser / file manager when asked).
 #
 # Run it: GitHub repo → Actions → "Android APK build" → Run workflow.
-# Download: open the finished run → Artifacts → iChat-apk.
+# Download: open the finished run → Artifacts → iChat-apk, or the latest GitHub
+# Release `android-b<run number>` (Obtainium watches these and offers the update).
 #
 # Separate from the iOS sideload build: the native android/ folder is generated
 # here on the runner only (Continuous Native Generation), nothing iOS changes.
@@ -16,6 +17,9 @@ concurrency:
   group: android-apk
   cancel-in-progress: true
 
+permissions:
+  contents: write # publish the GitHub Release
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -23,6 +27,7 @@ jobs:
     env:
       EXPO_NO_TELEMETRY: '1'
       CI: '1'
+      NATIVE_BUILD: ${{ github.run_number }} # versionCode, so each build is newer
     steps:
       - uses: actions/checkout@v7
 
@@ -59,3 +64,15 @@ jobs:
           name: iChat-apk
           path: iChat.apk
           retention-days: 14
+
+      - name: Publish release (Obtainium)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-b${NATIVE_BUILD}"
+          gh release create "$TAG" iChat.apk --latest --target "$GITHUB_SHA" \
+            --title "iChat for Android · build ${NATIVE_BUILD}" \
+            --notes "From ${GITHUB_SHA::7}. Obtainium installs it as an update."
+          # Keep the newest 3 Android builds.
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -E '^android-b[0-9]+$' \
+            | sort -t b -k2 -rn | tail -n +4 | xargs -r -I{} gh release delete {} --yes --cleanup-tag

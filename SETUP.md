@@ -125,6 +125,37 @@ iPhone ၃ လုံးလုံးကို ဒီအဆင့် C အတိ�
 
 ---
 
+## ဖုန်းပေါ်ကနေ ခလုတ်တစ်ချက်နဲ့ Update (Obtainium + SideStore)
+
+**iOS sideload build** / **Android APK build** workflow တွေကို Run လိုက်တိုင်း build အသစ်ကို GitHub **Releases** ထဲ အလိုလို တင်ပေးပါတယ်။ ဖုန်းထဲက app တစ်ခုက အဲဒါကို စောင့်ကြည့်ပြီး **Update** ခလုတ် ပြပေးပါတယ်။ Download လုပ်ရ၊ zip ဖြည်ရ၊ USB ချိတ်ရတာတွေ မလိုတော့ပါဘူး။
+- JS ပြောင်းတာတွေ (feature အများစု) ကတော့ ယခင်အတိုင်း **EAS Update** နဲ့ ရောက်ပါတယ်။ ဒါက native build အသစ်တွေအတွက်ပါ။
+- Releases ထဲမှာ platform တစ်ခုစီအတွက် နောက်ဆုံး build ၃ ခုပဲ ထားပါတယ်။
+
+### Android — Obtainium (တစ်ကြိမ်ပဲ setup)
+1. Android ဖုန်းမှာ **Obtainium** ကို ထည့်ပါ: https://github.com/ImranR98/Obtainium/releases → `app-arm64-v8a-release.apk` (ဒါမှမဟုတ် F-Droid)။
+2. Obtainium → **Add App** → URL မှာ `https://github.com/tunlin46213/ichat` ထည့်ပါ → **Add** နှိပ်ပါ။
+   - iPhone build တွေက pre-release ဖြစ်လို့ Obtainium က Android `.apk` ကိုပဲ ရွေးပါတယ်။
+   - Version ကိုက်ညီမှု သတိပေးချက် ပေါ်ရင် လက်ခံလိုက်ပါ။ App version က 1.0.0 မှာပဲ ရှိနေပြီး build နံပါတ်ကပဲ တိုးသွားတာမို့ပါ။
+3. ပထမဆုံးအကြိမ် **Install** နှိပ်ပါ (ရှိပြီးသား iChat ပေါ် update ဖြစ်သွားပြီး data မပျောက်ပါ)။
+4. နောက်ပိုင်း build အသစ်ထွက်ရင် Obtainium က notification ပို့ပါမယ် → **Update** နှိပ်ပါ။ Android 12 နဲ့ အထက်မှာ Settings → **Background updates** ကို ဖွင့်ထားရင် ကိုယ်တိုင် မနှိပ်ရဘဲ update ဖြစ်တာလည်း ရပါတယ်။
+
+### iPhone — SideStore (တစ်ကြိမ်ပဲ Windows စက်နဲ့ setup)
+SideStore က ဖုန်းပေါ်ကနေပဲ app install / ၇ ရက် refresh လုပ်ပေးပါတယ်။ USB နဲ့ Impactor မလိုတော့ပါဘူး။ တရားဝင် လမ်းညွှန်: https://github.com/nab138/iloader (iloader) နဲ့ https://docs.sidestore.io
+1. iPhone မှာ App Store ကနေ **LocalDevVPN** ကို ထည့်ပါ (အခမဲ့)။
+2. Windows စက်မှာ Apple website version **iTunes** ကို ထည့်ပြီး တစ်ခါ ဖွင့်ပါ (driver အတွက်)။ ပြီးရင် **iloader** (https://iloader.app) ကို ထည့်ပါ။
+3. iPhone ကို USB နဲ့ ချိတ်ပါ → iloader မှာ Apple ID နဲ့ ဝင်ပါ → **SideStore** ကို install လုပ်ပါ။ Pairing file ကို iloader က အလိုလို ထည့်ပေးပါတယ်။
+4. iPhone မှာ LocalDevVPN → **Connect** → SideStore ကို ဖွင့်ပါ။
+5. SideStore → **Sources** → **+** → ဒီ URL ကို ထည့်ပါ:
+   ```
+   https://github.com/tunlin46213/ichat/releases/download/ios-source/source.json
+   ```
+6. **Browse** မှာ **iChat** → **Free / Get** နှိပ်ပါ။ နောက်ပိုင်း build အသစ်ထွက်ရင် **My Apps** မှာ **Update** ပေါ်လာပါမယ်။
+- ⚠️ SideStore က app ကို ကိုယ်ပိုင် Apple ID နဲ့ ပြန် sign လုပ်ပါတယ်။ ဒါကြောင့် Impactor နဲ့ ထည့်ထားတဲ့ iChat ဟောင်းနဲ့ သီးခြား app အဖြစ် တက်လာနိုင်ပါတယ်။ အဲဒီလိုဖြစ်ရင် iChat အသစ်မှာ ပြန် sign in ဝင်ပြီး iChat ဟောင်းကို ဖျက်ပါ။ Chat တွေ၊ moment တွေက server ပေါ်မှာ ရှိလို့ မပျောက်ပါဘူး။ ဖုန်းထဲမှာပဲ သိမ်းထားတဲ့ setting တွေ (Safe Arrival home၊ draft) ကိုတော့ ပြန်ထည့်ရပါမယ်။
+- ⚠️ Free Apple ID မှာ sideload app ၃ ခုပဲ ထည့်ခွင့်ရှိပါတယ်။ SideStore + iChat ဆိုရင် ၂ ခု သုံးပါတယ်။
+- 🔁 LocalDevVPN ကို ဖွင့်ထားရင် SideStore က ၇ ရက် refresh ကို background ကနေ လုပ်ပေးပါတယ်။ ကိုယ်တိုင် refresh လုပ်ချင်ရင် SideStore → My Apps → **Refresh All** ကို နှိပ်ပါ။
+
+---
+
 ## (နောက်မှ) Native iPhone app + Voice call — Apple $99
 
 Voice call နဲ့ App Store မှာ တင်ချင်တဲ့အခါ ဒီအဆင့်တွေ လုပ်ပါ:

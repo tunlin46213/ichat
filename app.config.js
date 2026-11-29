@@ -14,7 +14,18 @@ function git(args) {
 // - turns on Stream's call ringing (full-screen incoming call) except for SIDELOAD;
 // - with SIDELOAD=1 (the GitHub Actions .ipa build), removes the push-notification
 //   capability: a free Apple ID can't sign apps that use it. Everything else stays.
-module.exports = ({ config }) => {
+// - with NATIVE_BUILD=<n> (GitHub Actions run number), stamps the native build number
+//   (iOS CFBundleVersion / Android versionCode) so SideStore and Obtainium can tell a
+//   newer install apart. `version` (the OTA runtime) stays as it is.
+module.exports = ({ config: base }) => {
+  const native = Number(process.env.NATIVE_BUILD) || 0;
+  const config = native
+    ? {
+        ...base,
+        ios: { ...base.ios, buildNumber: String(native) },
+        android: { ...base.android, versionCode: native },
+      }
+    : base;
   // Release notes ride along in every update, so "Check for Updates" can show what's new
   // before downloading (src/constants/changelog.json, newest first).
   const changelog = require('./src/constants/changelog.json');
