@@ -643,7 +643,12 @@ async function momentActivity(
     const comment = await getDoc(env, `moments/${momentId}/comments/${commentId}`);
     if (comment?.fields?.authorId?.stringValue === caller.uid) {
       const alerted = new Set([caller.uid, authorId, repliedTo]);
-      const mentioned = strings(comment.fields.mentions).filter((uid) => !alerted.has(uid)).slice(0, 10);
+      // A moment shared with only some people: never alert (and show the comment to) others.
+      const audience = strings(moment?.fields?.visibleTo);
+      const canSee = (uid: string) => !audience.length || audience.includes('*') || audience.includes(uid);
+      const mentioned = strings(comment.fields.mentions)
+        .filter((uid) => !alerted.has(uid) && canSee(uid))
+        .slice(0, 10);
       const body = (preview: boolean) => (preview && text ? `mentioned you: ${text}` : 'mentioned you in a comment 💬');
       for (const uid of mentioned) sends.push(sendMomentAlert(env, caller, momentId, uid, body));
     }

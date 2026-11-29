@@ -31,6 +31,7 @@ import { confirmDestructive } from '@/lib/confirm';
 import { haptics } from '@/lib/haptics';
 import {
   addComment,
+  audienceOf,
   deleteComment,
   MAX_COMMENT_TEXT,
   toggleCommentLike,
@@ -98,7 +99,12 @@ export default function MomentScreen() {
   }
 
   // @mention: "@" + letters at the end of the text shows matching people above the field.
-  const people = useAllUsers(myUid).filter((u) => !blocked.includes(u.id));
+  // A moment shared with only some people: only they can be @mentioned (others couldn't
+  // open it, and the alert would show them the comment).
+  const audience = moment ? audienceOf(moment) : [];
+  const people = useAllUsers(myUid).filter(
+    (u) => !blocked.includes(u.id) && (!audience.length || audience.includes(u.id) || u.id === moment?.authorId)
+  );
   const [picked, setPicked] = useState<{ uid: string; handle: string }[]>([]);
   const typing = /(?:^|\s)@([^\s@]*)$/.exec(text);
   const suggestions = typing

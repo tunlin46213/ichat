@@ -46,8 +46,10 @@ export type UsStats = {
 const PAGE = 400;
 const KEY = (chatId: string) => `ichat.us.v1.${chatId}`;
 
-// Single code-point emoji (no `u` flag needed); skin-tone modifiers are left out.
-const EMOJI = /[☀-➿]|\uD83C[\uDF00-\uDFFA]|\uD83D[\uDC00-\uDEFF]|\uD83E[\uDD00-\uDEFF]/g;
+// Single code-point emoji (no `u` flag needed); skin-tone modifiers are left out. From the
+// older symbol blocks only real emoji (☀️ ☺️ ♥️ ⚡ ❤️ ✨ ✅ ❌ ⭐), not marks like ✓ ✔ ★.
+const EMOJI =
+  /[☀-☄☎☔☕☺♈-♓♥⚡⚽⛄⛅⛳⛵✅✈✌✨❌❣❤⭐]|\uD83C[\uDF00-\uDFFA]|\uD83D[\uDC00-\uDEFF]|\uD83E[\uDD00-\uDEFF]/g;
 
 function empty(hiddenBefore: number): UsStats {
   return {
