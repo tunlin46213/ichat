@@ -93,12 +93,14 @@ import { db } from '@/lib/firebase';
 import { canForward } from '@/lib/forward';
 import { useDrafts } from '@/lib/drafts';
 import { effectFor } from '@/lib/effects';
+import { formatBattery } from '@/lib/battery';
 import { haptics } from '@/lib/haptics';
 import { startTracking } from '@/lib/live-location';
 import { getCurrentCoords, locationErrorMessage } from '@/lib/location';
 import { dismissMemory, findMemory, type Memory } from '@/lib/memories';
 import { mediaErrorMessage, pickImages, sendMediaMessage } from '@/lib/media';
 import { discard, failedReason, retry, sendText, useFailedMessages, verifyLeftovers } from '@/lib/outbox';
+import { sendNudge } from '@/lib/nudge';
 import { setActiveChat } from '@/lib/push';
 import { suggestReplies } from '@/lib/smart-replies';
 import { playSendSound } from '@/lib/sounds';
@@ -429,6 +431,16 @@ function ChatScreen() {
       setBusyLabel(null);
     }
   }
+  /** "Thinking of you": hearts and a heartbeat buzz on their phone, no message. */
+  function nudge() {
+    if (iBlocked) return toast.info(`Unblock ${otherName} first.`);
+    haptics.medium();
+    sendNudge(id, myUid).then(
+      (sent) => toast.success(sent ? `💗 Sent to ${otherName}` : `💗 ${otherName} just got one`),
+      () => toast.error('Could not send. Check your connection.')
+    );
+  }
+
   async function shareLocation() {
     try {
       setBusyLabel('Getting your location…');
@@ -727,7 +739,9 @@ function ChatScreen() {
               <ChatHeaderTitle
               id={otherId}
               name={otherName}
-              status={formatPresence(profile?.lastSeen)}
+              status={[formatPresence(profile?.lastSeen), iBlocked ? null : formatBattery(profile?.battery)]
+                .filter(Boolean)
+                .join(' · ')}
               typing={otherTyping}
               activity={activityOf(chat, otherId)}
               ringColor={contactTint}
@@ -1299,6 +1313,7 @@ function ChatScreen() {
           { label: 'Photos', icon: 'photo.on.rectangle', fallback: '🖼', onPress: () => sendImages('library') },
           { label: 'Location', icon: 'location.fill', fallback: '📍', onPress: () => setLocationSheet(true) },
           { label: 'Countdown', icon: 'calendar', fallback: '📅', onPress: () => setCountdownSheet('add') },
+          { label: 'Thinking of You', icon: 'heart.fill', fallback: '💗', onPress: nudge },
         ]}
       />
     </KeyboardAvoidingView>

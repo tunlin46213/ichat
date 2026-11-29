@@ -126,6 +126,7 @@ const SF_TO_IONICONS: Record<string, IoniconName> = {
   'speaker.slash.fill': 'volume-mute',
   'hand.wave.fill': 'hand-left',
   'sparkles': 'sparkles',
+  'house.fill': 'home',
   'arrow.right': 'arrow-forward',
 };
 

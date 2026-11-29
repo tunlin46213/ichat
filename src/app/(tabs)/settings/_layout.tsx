@@ -38,6 +38,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="story-archive" options={{ title: 'Story Archive' }} />
       <Stack.Screen name="edit-profile" options={{ title: 'Edit Profile' }} />
       <Stack.Screen name="account" options={{ title: 'Account & Data' }} />
+      <Stack.Screen name="safety" options={{ title: 'Safety' }} />
     </Stack>
   );
 }

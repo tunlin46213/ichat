@@ -193,7 +193,7 @@ const BARK_KEY = /^[A-Za-z0-9]{10,64}$/;
 const ICON = 'https://raw.githubusercontent.com/tunlin46213/ichat/main/assets/images/icon.png';
 /** Previews the app writes itself (safe to show even with message text hidden). */
 const MISSED_CALL = /^(📞|📹) Missed (voice|video) call$/u;
-const SAFE_PREVIEW = /^(📷 Photo|🎤 Voice message.*|📍 (Live location|Location)|📞 .*|📹 .*)$/u;
+const SAFE_PREVIEW = /^(📷 Photo|🎤 Voice message.*|📍 (Live location|Location)|📞 .*|📹 .*|💗 Thinking of you|🏠 I got home safely)$/u;
 
 async function barkSettings(env: Env, uid: string) {
   if (!env.BARK) return null;

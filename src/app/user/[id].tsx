@@ -26,11 +26,13 @@ import { useUserProfile } from '@/hooks/use-user-profile';
 import { chatIdFor, formatPresence, isOnline } from '@/lib/chat';
 import { requestChatSearch } from '@/lib/chat-events';
 import { confirmDestructive } from '@/lib/confirm';
+import { formatBattery } from '@/lib/battery';
 import { haptics } from '@/lib/haptics';
 import { REPORT_REASONS, submitReport, type ReportReason } from '@/lib/moderation';
 import { useUserMoments } from '@/lib/moments';
 import { callsUnavailableReason } from '@/lib/runtime';
 import { goBack } from '@/lib/nav';
+import { sendNudge } from '@/lib/nudge';
 
 function showAlert(title: string, message: string) {
   if (Platform.OS === 'web') window.alert(`${title}\n\n${message}`);
@@ -177,7 +179,26 @@ function UserScreen() {
     setTab(next);
   }
 
+  // "Thinking of you": hearts and a heartbeat buzz on their phone, no message.
+  function nudge() {
+    if (!chatId || !chat) return showAlert('Thinking of you', `Send ${name} a message first.`);
+    if (blocked) return showAlert('Thinking of you', `Unblock ${name} first.`);
+    haptics.medium();
+    sendNudge(chatId, myUid).then(
+      (sent) => toast.success(sent ? `💗 Sent to ${name}` : `💗 ${name} just got one`),
+      () => toast.error('Could not send. Check your connection.')
+    );
+  }
+
   const menuItems: PopoverItem[] = [
+    ...(chat
+      ? [{
+          label: `You & ${name}`,
+          icon: 'sparkles' as const,
+          fallback: '💞',
+          onPress: () => router.push({ pathname: '/us/[id]', params: { id: params.id, name } }),
+        }]
+      : []),
     ...(chat ? [{ label: 'Search in Chat', icon: 'magnifyingglass' as const, fallback: '🔍', onPress: search }] : []),
     ...(chatId
       ? [{
@@ -266,6 +287,11 @@ function UserScreen() {
           <Text style={[styles.presence, { color: online && !blocked ? theme.success : theme.textSecondary }]}>
             {blocked ? 'Blocked' : isMe ? 'This is how others see you' : formatPresence(profile?.lastSeen) || 'Offline'}
           </Text>
+          {!blocked && formatBattery(profile?.battery) ? (
+            <Text style={[styles.presence, { color: profile?.battery?.charging ? theme.success : theme.danger }]}>
+              · {formatBattery(profile?.battery)}
+            </Text>
+          ) : null}
           {muted ? <Icon name="bell.slash.fill" size={12} color={theme.textSecondary} fallback="🔕" /> : null}
         </View>
         {profile?.bio ? (
@@ -318,6 +344,7 @@ function UserScreen() {
               <PrimaryButton icon="bubble.left.fill" fallback="💬" label="Message" onPress={message} />
               <RoundButton icon="phone.fill" fallback="📞" label="Call" onPress={() => call(false)} />
               <RoundButton icon="video.fill" fallback="🎥" label="Video" onPress={() => call(true)} />
+              <RoundButton icon="heart.fill" fallback="💗" label="Thinking of you" onPress={nudge} />
               <View ref={moreButton} collapsable={false}>
                 <RoundButton
                   icon="ellipsis"

@@ -30,6 +30,7 @@ import { getBarkStatus } from '@/lib/notify';
 import { enableWebPush, getWebPushState, type WebPushState } from '@/lib/push';
 import { formatHour, useQuietHours } from '@/lib/quiet-hours';
 import { buildLabel } from '@/lib/runtime';
+import { useArrivalSettings } from '@/lib/safe-arrival';
 import { useStarred } from '@/lib/starred';
 import { formatBytes, FREE_STORAGE_BYTES, momentsUsage, useStorageTotal } from '@/lib/storage-usage';
 import { useUserMoments } from '@/lib/moments';
@@ -111,6 +112,8 @@ export default function SettingsScreen() {
 
   const go = (path: string) => () => router.push(path as Href);
   const accentName = BUBBLE_COLORS.find((c) => c.id === bubble)?.name ?? 'Blue';
+  const arrival = useArrivalSettings();
+  const safetyValue = arrival?.on && arrival.home ? 'Safe Arrival on' : undefined;
   const quietValue = quiet ? (quiet.on ? `${formatHour(quiet.start)}–${formatHour(quiet.end)}` : 'Off') : undefined;
   const updateValue =
     update.pending ? 'Ready' : update.state === 'checking' ? 'Checking…' : update.state === 'latest' ? 'Up to date' : `Build ${CURRENT_BUILD}`;
@@ -142,6 +145,9 @@ export default function SettingsScreen() {
       ? [{ key: 'quiet', section: 'NOTIFICATIONS', icon: 'moon.fill', iconBg: '#5856D6', label: 'Alert Options', value: quietValue, keywords: 'quiet hours do not disturb mute stories', onPress: go('/settings/quiet-hours') } as Item]
       : []),
     // Privacy & security
+    ...(Platform.OS !== 'web'
+      ? [{ key: 'safety', section: 'PRIVACY & SECURITY', icon: 'house.fill', iconBg: '#34C759', label: 'Safety', value: safetyValue, keywords: 'safe arrival home location battery low check-in', onPress: go('/settings/safety') } as Item]
+      : []),
     { key: 'blocked', section: 'PRIVACY & SECURITY', icon: 'hand.raised.fill', iconBg: '#FF3B30', label: 'Blocked Users', value: blocked.length ? String(blocked.length) : 'None', keywords: 'block', onPress: go('/settings/blocked') },
     { key: 'account', section: 'PRIVACY & SECURITY', icon: 'person.crop.circle', iconBg: '#0A84FF', label: 'Account & Data', value: user?.emailVerified === false ? 'Verify email' : undefined, keywords: 'email password delete verify', onPress: go('/settings/account') },
     ...(isAdmin

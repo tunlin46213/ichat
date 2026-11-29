@@ -15,6 +15,7 @@ import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { batteryField } from '@/lib/battery';
 import { auth, db } from '@/lib/firebase';
 import { runBeforeLogout } from '@/lib/logout-hooks';
 import { saveBark } from '@/lib/notify';
@@ -95,8 +96,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refreshRemoteConfig();
     // `inApp` tells the push worker to skip Bark notifications while I'm looking at iChat
     // (the in-app banner covers that). The worker also ignores it once lastSeen is stale.
-    const beat = () => {
+    const beat = async () => {
       if (AppState.currentState !== 'active') return;
+      // Low battery rides along with the heartbeat (no extra writes). undefined = can't tell.
+      const battery = await batteryField().catch(() => undefined);
       setDoc(
         doc(db, 'users', uid),
         // `apps.<platform>`: which build runs on each of this person's devices (admin
@@ -105,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           lastSeen: serverTimestamp(),
           inApp: true,
           apps: { [Platform.OS]: { build: buildSha, buildTime, at: serverTimestamp() } },
+          ...(battery !== undefined ? { battery } : {}),
         },
         { merge: true }
       ).catch(
@@ -114,7 +118,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const timer = setInterval(beat, HEARTBEAT_MS);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'background') {
-        setDoc(doc(db, 'users', uid), { inApp: false }, { merge: true }).catch(() => {});
+        // The last reading stays visible while I'm away ("why isn't she answering?").
+        batteryField()
+          .catch(() => undefined)
+          .then((battery) =>
+            setDoc(
+              doc(db, 'users', uid),
+              { inApp: false, ...(battery !== undefined ? { battery } : {}) },
+              { merge: true }
+            )
+          )
+          .catch(() => {});
         return;
       }
       if (state !== 'active') return;

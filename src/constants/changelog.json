@@ -1,5 +1,31 @@
 [
   {
+    "build": 11,
+    "title": "Closer together",
+    "items": [
+      {
+        "icon": "heart.fill",
+        "color": "#FF2D55",
+        "text": "Thinking of You: one tap (in a chat’s + menu or on a profile) sends hearts and a heartbeat buzz to their phone."
+      },
+      {
+        "icon": "sparkles",
+        "color": "#AF52DE",
+        "text": "You & them: open a profile › ••• to see your story in numbers — since when, streaks, favourite emojis and more."
+      },
+      {
+        "icon": "house.fill",
+        "color": "#34C759",
+        "text": "Safe Arrival: Settings › Safety can tell the people you pick when you get home."
+      },
+      {
+        "icon": "bolt.fill",
+        "color": "#FF9500",
+        "text": "Low battery shows next to your name, so people know why you might not answer (needs the newest install)."
+      }
+    ]
+  },
+  {
     "build": 10,
     "title": "Keyboard fixes",
     "items": [

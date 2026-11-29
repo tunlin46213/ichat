@@ -22,7 +22,11 @@ export type UserProfile = {
   lastSeen?: Timestamp | null;
   /** a short line about them (Settings → Bio) */
   bio?: string;
+  /** set only while their battery is low (Settings → Safety), else null */
+  battery?: SharedBattery | null;
 };
+
+export type SharedBattery = { level: number; charging: boolean; at: Timestamp | null };
 
 export type Chat = {
   id: string;
@@ -55,6 +59,8 @@ export type Chat = {
   activity?: Record<string, { kind: ActivityKind; at: Timestamp | null } | null>;
   /** Per-user live location share (updated while their app is open, until `until`). */
   live?: Record<string, LiveLocation | null>;
+  /** Per-user: when they last sent a "Thinking of you" tap (lib/nudge.ts). */
+  nudges?: Record<string, Timestamp | null>;
 };
 
 export type LiveLocation = {

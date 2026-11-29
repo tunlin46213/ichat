@@ -2,7 +2,7 @@
 
 > **Session အသစ်စတိုင်း ဒီဖိုင်ကို အရင်ဖတ်ပါ။** လက်ရှိအခြေအနေ၊ account/URL တွေ၊ build/update workflow တွေနဲ့ ကျန်တဲ့အလုပ်တွေ ဒီမှာ ရှိပါတယ်။
 > ပြီးသွားတဲ့ အလုပ်တွေရဲ့ အသေးစိတ် မှတ်တမ်း → [docs/history.md](docs/history.md)
-> Last updated: **2026-11-28** · App **Build 10** (uncommitted) (runtime `1.0.0`) · native builds `e041568`
+> Last updated: **2026-11-29** · App **Build 11** (runtime `1.0.0`) · native builds `e041568`
 
 ---
 
@@ -10,9 +10,9 @@
 
 - **ဘာလဲ:** 1:1 chat app — စာ၊ ပုံ၊ voice message၊ voice/video call၊ Stories၊ Moments
 - **သုံးသူ:** လူ **၃ ယောက်** — iPhone (sideload) + Android (APK)
-- **Developer:** **Arch Linux**၊ VS Code၊ Claude Code — iPhone sideload ကို **Impactor** (Flatpak)
+- **Developer:** **Windows 11** (ယခင် Arch Linux)၊ VS Code၊ Claude Code — iPhone sideload ကို **Impactor**
 - **Budget:** **$0** — Apple Developer ($99) မဝယ်၊ Firebase Blaze မသုံး
-- **Repo:** https://github.com/tunlin46213/ichat (branch `main`) · local `/home/lynn/ichat`
+- **Repo:** https://github.com/tunlin46213/ichat (branch `main`) · local `E:\Depolyment\ios\ichat` (Linux ကနေ copy ကူးရင် `node_modules` ပျက် → `npm ci`)
 - **User setup guide (Burmese):** [SETUP.md](SETUP.md)
 - **User နဲ့ မြန်မာလို ပြောပါ။** Code / comments / commits = English
 
@@ -75,13 +75,13 @@
 
 ### Cloudflare Worker
 ```
-cd ~/ichat/worker && npx tsc --noEmit && npx wrangler deploy
+cd E:\Depolyment\ios\ichat\worker; npx tsc --noEmit; npx wrangler deploy
 ```
 Endpoints (Firebase ID token လို): `/notify`, `/stream-token`, `/bark*`, `/story-posted`, `/moment-activity`, `/admin/*`။ Cron: update alerts (15 min) + expired stories (hourly)
 
 ### Local dev
 ```
-cd ~/ichat && npx expo start --web --port 8081     # CI=1 မထည့်ရ (reload ပိတ်သွား)
+cd E:\Depolyment\ios\ichat; npx expo start --web --port 8081     # CI=1 မထည့်ရ (reload ပိတ်သွား)
 ```
 Admin dashboard = `localhost:8081/admin`
 
@@ -104,10 +104,12 @@ src/app/
   (tabs)/chats/             chat list (stories row, filters, swipe actions, ?update=1)
   (tabs)/moments/           Moments feed
   (tabs)/settings/          index (search, profile card, sections), edit-profile, account, appearance, storage,
-                            notifications (Bark), quiet-hours (Alert Options), starred, blocked, story-archive
+                            notifications (Bark), quiet-hours (Alert Options), starred, blocked, story-archive,
+                            safety (Safe Arrival + Share Low Battery)
   chat/[id].tsx             chat screen
   moment/new.tsx, moment/[id].tsx    compose (draft) / post + threaded comments
   story/new.tsx, story/[uid].tsx     stories
+  us/[id].tsx               "You & them" chat stats (cached per chat, lib/us-stats.ts)
   user/[id].tsx             profile (stats, Message, tabs Moments|Photos|Voice|Links, ••• menu)
   users.tsx                 New Chat / Forward to / Send moment to
   admin.tsx                 web admin dashboard
@@ -125,14 +127,15 @@ docs/history.md             finished work log
 ```
 config/app                  pushWorkerUrl, minBuildTime, updateMessage, androidStreamRinging
 config/admins               uids[] (console only) · config/invites  enabled, emails[]
-users/{uid}                 name, nameLower, bio? (≤100), avatarUrl, lastSeen, inApp, apps{ios|android|web: {build, buildTime, at}}
+users/{uid}                 name, nameLower, bio? (≤100), avatarUrl, lastSeen, inApp, apps{ios|android|web: {build, buildTime, at}},
+                            battery{level, charging, at}|null (≤20% only, written with the heartbeat)
 users/{uid}/private/push    androidTokens[], fcmTokens[], tokens[], quiet{on,start,end,calls,offset}, mutedStories[], storyAlerts
 users/{uid}/private/starred items{…}
 users/{uid}/storyArchive/{id}
 blocks/{uid}                blocked[]
 reports/{id}                reporterId, reportedUserId, reason, chatId, messageId (moment → "moment:{id}"), messageText
 chats/{a_b}                 members[2], names, lastMessage, unread, lastRead, deliveredAt, typing, activity, pinned, pinnedAt,
-                            archivedAt, hiddenAt, live, countdowns, scheduled
+                            archivedAt, hiddenAt, live, countdowns, scheduled, nudges{uid: ts} ("Thinking of you")
 chats/{id}/messages/{id}    type text|image|audio|call|location, text, … , forwarded, moment{id,authorId,authorName,text,photoId,thumb,photoCount}
 chats/{id}/media/{id}       data (base64), mime, senderId, size, createdAt
 stories/{id} + storyMedia/{id}
@@ -148,12 +151,17 @@ Chat (reply/edit/unsend/react/forward/pin/star/search/schedule/countdown/live lo
 photos & voice (playlist, transcription) · calls (Stream; **iPhone ↔ ဖုန်း အလုပ်လုပ်ပြီး 2026-11-28**) · Stories (reactions, archive, alerts, mute) ·
 Moments (mosaic, likes, threaded comments, @mentions, share to chat, drafts, On this day, filters, report) · profiles (bio, stats, tabs) ·
 Settings (search, Edit Profile, Account & Data, live values, storage incl. moments) · Bark / FCM alerts, quiet hours, grouping ·
+Build 11: Thinking of You (nudge) · You & them stats · Safe Arrival (foreground, home on device) · low battery status ·
 admin dashboard · remote config · EAS Update with release notes + update notifications · invite-only · block/report
 
 ## 10. ကျန်သေးတာ ⏳
 
+- [ ] **Build 11 ပို့ရန်**: `cd worker; npx wrangler deploy` (SAFE_PREVIEW မှာ 💗 / 🏠 ထည့်ထား) → commit/push → `eas update`
+- [ ] Battery status (`expo-battery`) က **native build အသစ်** မှ အလုပ်လုပ် — `requireOptionalNativeModule` နဲ့ guard ထားလို့ `version` 1.0.0 မပြောင်းဘဲ OTA ဆက်ရ (ဖုန်းဟောင်းမှာ Settings → Safety မှာ "Needs the newest iChat install" ပြ)
+- [ ] Safe Arrival က foreground only (app ဖွင့်မှ စစ်) — background geofence လိုချင်ရင် `expo-task-manager` + background location (native build) နောက်မှ
+
 - [ ] **Native build အသစ် (iOS + Android)** — code ပြင်စရာ မလို၊ Run workflow ပဲ: `checkAutomatically NEVER` သက်ရောက်အောင် (app ဖွင့်တိုင်း အလိုလို update မဆွဲတော့) + embedded bundle နောက်ဆုံး build. `version` 1.0.0 မပြောင်းလို့ OTA ဆက်ရ
-- [ ] **GitHub workflows → Node 24 actions** (user က GitHub website မှာ ပြင်ရ): `actions/checkout@v7`, `actions/setup-node@v7`, `actions/setup-java@v6`, `actions/upload-artifact@v7`, `gradle/actions/setup-gradle@v6` (`maxim-lobanov/setup-xcode@v1` က node24 ဖြစ်ပြီးသား). ပြင်ပြီးရင် `git pull`
+- [ ] **GitHub workflows → Node 24 actions** — local မှာ ပြင်ပြီး (2026-11-29: checkout/setup-node/upload-artifact `@v7`, setup-java/setup-gradle `@v6`); push မရရင် (PAT `workflow` scope မရှိ) GitHub website မှာ အတူတူ ပြင်ပြီး `git pull`
 - [ ] **Android full-screen incoming call** — မစမ်းရသေး: Stream dashboard → Push → Firebase provider name `firebase` (service account JSON) → Firestore `config/app.androidStreamRinging = true` → Android ↔ ဖုန်း ခေါ်စမ်း
 - [ ] Feature မလုပ်ရသေး: **Face ID / Passcode app lock** (native → build လို)၊ **မြန်မာဘာသာ UI**၊ **chat list long-press preview** (group chat — user က မထည့်ဖို့ ဆုံးဖြတ်)
 - [ ] (optional) Web/PWA deploy (`firebase login` → `npm run deploy:web`)၊ web push VAPID key
@@ -172,5 +180,5 @@ admin dashboard · remote config · EAS Update with release notes + update notif
 - iOS က modal တစ်ခုပဲ တစ်ချိန်တည်း ပြ: native modal screen ပေါ်က RN Modal → picker/alert ပျောက်; toast ကို `FullWindowOverlay` နဲ့ပဲ modal အပေါ်ရောက်
 - `@/` alias = `src/` (root `assets/` ကို relative path နဲ့ `require`)
 - Notification / deep link က **version ဟောင်း code** ကို ရောက်တတ် — route အသစ်မသုံးဘဲ ရှိပြီးသား route + query param (`ichat://chats?update=1`)
-- `pkill -f "expo start ..."` ကို တခြား command နဲ့ ပေါင်း run ရင် shell ကိုယ်တိုင် သေ
+- `pkill -f "expo start ..."` ကို တခြား command နဲ့ ပေါင်း run ရင် shell ကိုယ်တိုင် သေ (Linux); Windows မှာ `Get-NetTCPConnection -LocalPort 8081` → `Stop-Process`
 - Commit / push ကို user က **"push"** ဆိုမှ; commit message အဆုံး `Co-Authored-By`; `java4shell.py` မ commit

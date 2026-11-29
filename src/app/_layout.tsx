@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { CallsProvider } from '@/calls/calls-provider';
 import { ConnectingScreen } from '@/components/connecting-screen';
+import { NudgeWatcher, SafeArrivalWatcher } from '@/components/family-watchers';
 import { InAppBanner } from '@/components/in-app-banner';
 import { PromptHost } from '@/components/prompt';
 import { requestUpdateCheck, UpdateNotifier } from '@/components/update-sheet';
@@ -138,6 +139,8 @@ function RootNavigator() {
           name="user/[id]"
           options={{ headerShown: true, presentation: 'modal', title: '' }}
         />
+        {/* "You & them": one chat's story in numbers (from the contact sheet). */}
+        <Stack.Screen name="us/[id]" options={{ headerShown: true, presentation: 'modal', title: '' }} />
         {/* Web admin dashboard (admins only; the page itself checks config/admins). */}
         <Stack.Screen name="admin" />
       </Stack.Protected>
@@ -162,6 +165,8 @@ function SignedInOverlays() {
   return (
     <>
       <InAppBanner />
+      <NudgeWatcher />
+      <SafeArrivalWatcher />
       {/* Someone who just signed up starts on this build: nothing is "new" to them. */}
       <WhatsNewHost newAccount={needsOnboarding} />
       {needsOnboarding ? null : <UpdateNotifier />}
