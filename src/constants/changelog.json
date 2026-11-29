@@ -1,5 +1,21 @@
 [
   {
+    "build": 14,
+    "title": "Fixes",
+    "items": [
+      {
+        "icon": "person.crop.circle",
+        "color": "#0A84FF",
+        "text": "Edit Profile: your photo no longer hides under the top bar."
+      },
+      {
+        "icon": "checkmark.circle.fill",
+        "color": "#34C759",
+        "text": "A moment’s page now starts below the top bar too."
+      }
+    ]
+  },
+  {
     "build": 13,
     "title": "Little things, shared",
     "items": [

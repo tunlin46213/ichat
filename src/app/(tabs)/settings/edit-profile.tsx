@@ -102,7 +102,11 @@ export default function EditProfileScreen() {
           ),
         }}
       />
-      <ScrollView contentContainerStyle={[settingsStyles.content, styles.content]} keyboardShouldPersistTaps="handled">
+      {/* The iOS header is see-through: start the form below it (the photo was hidden under it). */}
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[settingsStyles.content, styles.content]}
+        keyboardShouldPersistTaps="handled">
         <View style={styles.photo}>
           <Pressable
             onPress={() => setPhotoSheet(true)}

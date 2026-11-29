@@ -160,6 +160,8 @@ export default function MomentScreen() {
         <FlatList
           data={threaded}
           keyExtractor={(c) => c.comment.id}
+          // Below the see-through iOS header, like the other pushed screens.
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
